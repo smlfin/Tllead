@@ -16,6 +16,7 @@ var VP_PASS   = 'vp123';
 var TLOS_CSV  = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTVsWPB-TdY99_DunQrRe4HLDWMsPLFYvbY4n_ZBjbm40TYQXoeln7O-o3o9RcmZAnkP-D3NAl0nA7Y/pub?gid=485030439&single=true&output=csv';
 var SHEET1_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTVsWPB-TdY99_DunQrRe4HLDWMsPLFYvbY4n_ZBjbm40TYQXoeln7O-o3o9RcmZAnkP-D3NAl0nA7Y/pub?gid=0&single=true&output=csv';
 
+var ARREAR_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTVsWPB-TdY99_DunQrRe4HLDWMsPLFYvbY4n_ZBjbm40TYQXoeln7O-o3o9RcmZAnkP-D3NAl0nA7Y/pub?gid=392850947&single=true&output=csv';   /* Arrear tab */
 var RR_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTVsWPB-TdY99_DunQrRe4HLDWMsPLFYvbY4n_ZBjbm40TYQXoeln7O-o3o9RcmZAnkP-D3NAl0nA7Y/pub?gid=1584921173&single=true&output=csv';   /* Daily RR tab */
 
 /* Official branch names (same list as the backend). Anything spelled slightly
@@ -1576,6 +1577,312 @@ function renderRR(){
 }
 
 /* ════════════════════════════════════════
+   ARREAR — overview, vintage buckets, new / first-time tracker, early-stress radar, branch view, drill-down everywhere
+   Sheet columns: Loan No | Customer Name | Loandate | Loan Amount | EMI | Due Date | Tenure | Due | Paid | Arrear | Arrear From To | Status |
+                  Arrear Amount | Arrear Principle | Arrear Interest | Principle/Interest Amount Collected | Loan Balance | Interest Perc | Last Receipt Date | Loan Branch
+   "Arrear" = instalments overdue (daily-EMI loans).  Status Live = still running · Matured = tenure over, balance overdue.
+════════════════════════════════════════ */
+S.A = null; S.errA = '';
+S.ar = { view: 'over', th: 2, young: 20, asof: NaN, q: '', shown: 30, drill: '', open: {}, trk: 'first', band: 'act' };
+S.sort.arl = { k: 'amt', d: -1 }; S.sort.arb = { k: 'amt', d: -1 };
+var AR_BK = ['1–3', '4–7', '8–15', '16–30', '31–60', '61–90', '90+'];
+var AR_LV = ['0–3 m', '3–6 m', '6–9 m', '9–12 m', '12 m +'];
+/* October 2026 report, embedded as the first comparison baseline:  loan no → [instalments overdue, arrear ₹, customer, branch, live?] */
+var AR_BASE = {"ALA/101":[2,10500,"PRASAD THENOZHI","ALATHUR",1],"CNGR/27":[55,28000,"SURESH C V","CHENGANNUR",1],"CNGR/34":[26,20250,"VIMAL KUMAR VIJAYAN PILLAI","CHENGANNUR",1],"CNGR/39":[26,40000,"RAJEEV C","CHENGANNUR",1],"EDP/12":[7,3500,"SHIHABUDEEN K H","EDAPPALLY",0],"EDP/27":[10,11000,"SHAJEEB PARAMBATH","EDAPPALLY",0],"EDP/64":[89,89000,"SAFNA NIYAS","EDAPPALLY",0],"EDP/76":[84,168000,"BIBIN BENNY","EDAPPALLY",0],"EDP/94":[67,103500,"ROHIT  RAMESH","EDAPPALLY",1],"HRPD/16":[110,55000,"HASEENA BEEGAM A R","HARIPAD",0],"HRPD/24":[38,38000,"ASHNA MOL S","HARIPAD",0],"HRPD/25":[6,3000,"NISSA BEEGAM","HARIPAD",0],"HRPD/35":[29,61000,"NIYAS N","HARIPAD",0],"HRPD/53":[47,54000,"KRISHNANKUTTY  S","HARIPAD",1],"HRPD/58":[38,19500,"RAJESH K Y","HARIPAD",1],"KTA/34":[14,22500,"STEPHYMOL KANNAMKULAM THAMPI","KATTAPPANA",1],"KOD/8":[66,33000,"MOHAMED THAJ M K","KODUVAYUR",0],"KZLMM/60":[2,3000,"SAROJINI","KUZHALMANNAM",1],"KZLMM/61":[86,43500,"RAJASEKHARAN T","KUZHALMANNAM",1],"KZLMM/62":[112,56500,"SHIBU R","KUZHALMANNAM",1],"KZLMM/85":[24,75000,"SATHEESH","KUZHALMANNAM",1],"MVPA/1":[24,11328,"PRADEEP P P","MUVATTUPUZHA",0],"MVPA/16":[87,87000,"SAJINISA C M","MUVATTUPUZHA",0],"NMRA/30":[19,19000,"APPUKUTTAN V","NENMARA",0],"NMRA/57":[136,204000,"KRISHNADAS  A","NENMARA",0],"NMRA/59":[48,36000,"SUBEESH U S","NENMARA",0],"NMRA/68":[71,60750,"ASHIK P S","NENMARA",0],"NMRA/88":[32,38250,"RASHEETHA BANU MASTHAN","NENMARA",1],"PUR/43":[41,39750,"AKSHAY JOHNSON","PARAVOOR",0],"PUR/60":[56,28000,"K R RAMESH","PARAVOOR",0],"PUR/63":[54,33750,"SANEESH M S","PARAVOOR",0],"PUR/66":[68,42500,"APARNA ANTONY","PARAVOOR",0],"PUR/69":[20,13500,"DEENA C S","PARAVOOR",1],"PUR/72":[67,68000,"SIJI PRAVEEN","PARAVOOR",1],"PTN/185":[37,92000,"STALIN ROY","PATHANAMTHITTA-01",1],"PVR/5":[9,9000,"THATHUPARA CHELLAPPAN RAJESH","PERUMBAVOOR",0],"TDP/32":[103,103000,"SONIA CHACKO","THODUPUZHA",0],"TDP/118":[46,46000,"BIJEESH  VINCENT","THODUPUZHA",0]};
+
+function arAddWd(d, n){ while (n > 0) { d++; if (dayParts(d).w !== 0) n--; } return d; }      /* add working days, Sundays skipped */
+function arB(n){ return n <= 3 ? 0 : n <= 7 ? 1 : n <= 15 ? 2 : n <= 30 ? 3 : n <= 60 ? 4 : n <= 90 ? 5 : 6; }
+function arLV(d){ return d == null ? -1 : d <= 90 ? 0 : d <= 180 ? 1 : d <= 270 ? 2 : d <= 365 ? 3 : 4; }
+
+function parseArrearRows(rows){
+  var hi = -1, r;
+  for (r = 0; r < Math.min(rows.length, 8); r++) { if (rows[r].some(function (x) { return /^\s*loan\s*no/i.test(x); })) { hi = r; break; } }
+  if (hi < 0) throw new Error('Arrear tab: header row with "Loan No" not found');
+  var hd = rows[hi].map(function (x) { return String(x).trim().toLowerCase().replace(/\s+/g, ' '); });
+  function find(re, not){ for (var i = 0; i < hd.length; i++) if (re.test(hd[i]) && !(not && not.test(hd[i]))) return i; return -1; }
+  var C = { no: find(/^loan\s*no/), name: find(/customer|^name/), ld: find(/^loan\s*date/), amt: find(/^loan\s*amount/), emi: find(/^emi/), dd: find(/^due\s*date/),
+    ten: find(/^tenure/), due: find(/^due$/), paid: find(/^paid/), arr: find(/^arrear$/), rng: find(/from\s*to/), st: find(/^status/), aa: find(/^arrear\s*amount/), ap: find(/arrear\s*princ/), ai: find(/arrear\s*int/),
+    pc: find(/princ.*collected/), ic: find(/^interest.*collected/, /arrear/), bal: find(/loan\s*balance/), ip: find(/interest\s*perc/), lr: find(/last\s*receipt/), br: find(/loan\s*branch|^branch/), ag: find(/^agent/) };
+  if (C.no < 0 || C.arr < 0 || C.aa < 0 || C.br < 0) throw new Error('Arrear tab: needs Loan No, Arrear, Arrear Amount and Loan Branch columns');
+  var samples = [];
+  for (r = hi + 1; r < rows.length; r++) { [C.dd, C.lr, C.ld].forEach(function (i) { if (i > -1) samples.push(rows[r][i]); }); }
+  var order = detectDateOrder(samples), out = [];
+  function g(row, i){ return i > -1 ? String(row[i] == null ? '' : row[i]).trim() : ''; }
+  function n0(row, i){ var v = i > -1 ? num(row[i]) : null; return v == null ? 0 : v; }
+  for (r = hi + 1; r < rows.length; r++) {
+    var row = rows[r], no = g(row, C.no);
+    if (!no || /^total/i.test(no) || /^total/i.test(g(row, 0))) continue;
+    var b = canonBranch(g(row, C.br)); if (!b) continue;
+    var st = g(row, C.st), mat = /matur|clos|expir/i.test(st);
+    out.push({ no: no, name: titleCase(g(row, C.name).replace(/\s+/g, ' ')), b: b, emi: n0(row, C.emi), loanAmt: n0(row, C.amt), ten: n0(row, C.ten),
+      ld: parseDay(g(row, C.ld), order), dd: parseDay(g(row, C.dd), order), lr: parseDay(g(row, C.lr), order), paid: n0(row, C.paid), arr: n0(row, C.arr), due: n0(row, C.due), rng: g(row, C.rng),
+      matured: mat, live: !mat, amt: n0(row, C.aa), prin: n0(row, C.ap), int: n0(row, C.ai), pc: n0(row, C.pc), ic: n0(row, C.ic), bal: n0(row, C.bal), ip: n0(row, C.ip), ag: g(row, C.ag) });
+  }
+  if (!out.length) throw new Error('Arrear tab: no loan rows found');
+  return out;
+}
+function arSnap(list){ var d = {}; list.forEach(function (x) { d[x.no] = [x.arr, x.amt, x.name, x.b, x.live ? 1 : 0]; }); return d; }
+
+/* compares with the previous report, keeps a per-browser ledger of every loan ever seen in arrear (to tell FIRST-TIME from REPEAT) */
+function buildArrear(rows, prevRows){
+  var out = parseArrearRows(rows), sig = out.map(function (x) { return x.no + ':' + x.arr; }).sort().join('|'), prev = null, ever = {}, prevLabel = '';
+  if (prevRows) { prev = { d: arSnap(parseArrearRows(prevRows)) }; prevLabel = 'previous-report tab'; }
+  try {
+    var st0 = JSON.parse(localStorage.getItem('vp_arrear_snap2') || 'null') || {};
+    ever = st0.ever || {};
+    Object.keys(AR_BASE).forEach(function (k) { if (!ever[k]) ever[k] = 'BASE'; });
+    var localPrev;
+    if (st0.cur && st0.cur.sig === sig) localPrev = st0.prev || null;
+    else { localPrev = st0.cur || null; }
+    out.forEach(function (x) { if (!ever[x.no]) ever[x.no] = sig; });
+    localStorage.setItem('vp_arrear_snap2', JSON.stringify({ cur: (st0.cur && st0.cur.sig === sig) ? st0.cur : { sig: sig, at: Date.now(), d: arSnap(out) }, prev: localPrev, ever: ever }));
+    if (!prev && localPrev && localPrev.d) { prev = localPrev; prevLabel = 'previous report seen on this browser'; }
+  } catch (e) { Object.keys(AR_BASE).forEach(function (k) { ever[k] = 'BASE'; }); }
+  if (!prev) { prev = { d: AR_BASE }; prevLabel = 'October 2026 report'; }
+  out.forEach(function (x) {
+    var p = prev.d[x.no], e = ever[x.no];
+    x.inPrev = !!p; x.prevArr = p ? p[0] : null; x.prevAmt = p ? p[1] : null;
+    x.isNew = !p; x.first = !p && (!e || e === sig); x.repeat = !p && !!e && e !== sig;
+    x.worse = !!p && x.arr > p[0]; x.better = !!p && x.arr < p[0]; x.same = !!p && x.arr === p[0];
+  });
+  var cur = {}; out.forEach(function (x) { cur[x.no] = 1; });
+  var cleared = Object.keys(prev.d).filter(function (k) { return !cur[k]; }).map(function (k) { var p = prev.d[k]; return { no: k, arr: p[0], amt: p[1], name: titleCase(p[2]), b: canonBranch(p[3]) || p[3], live: !!p[4] }; });
+  return { rows: out, cleared: cleared, prevLabel: prevLabel, prevN: Object.keys(prev.d).length };
+}
+
+function arAsof(){ return isNaN(S.ar.asof) ? todayNum() : S.ar.asof; }
+function arEnrich(x, asof){
+  var o = {}, k; for (k in x) o[k] = x[k];
+  var mm = /(\d+)\s*[-–]\s*(\d+)/.exec(x.rng || ''), fr = mm ? +mm[1] : null; o.to = mm ? +mm[2] : (x.paid + (x.due || x.arr)); o.from = fr;
+  o.gap = o.to - x.paid;                                              /* instalments in arrear = To − Paid */
+  o.dueE = o.to; o.paidE = x.paid; o.od = o.gap;                      /* Due EMI / Paid EMI / Overdue EMI */
+  o.paidA = x.pc + x.ic; o.odA = x.amt; o.dueA = o.paidA + x.amt;     /* amounts: collected / arrear / total that has fallen due */
+  o.matDate = (x.matured && !isNaN(x.dd) && x.ten) ? arAddWd(x.dd, Math.max(0, x.ten - x.paid - 1)) : null;   /* date the last instalment fell due (approx., Sundays skipped) */
+  o.mdays = o.matDate == null ? null : Math.max(0, asof - o.matDate);
+  o.first = x.live && o.gap <= S.ar.th;                               /* first-timer: only 1–2 instalments missed so far */
+  o.young = x.live && o.to < S.ar.young;                              /* early default: the unpaid range ends before instalment N */
+  o.sil = isNaN(x.lr) ? null : Math.max(0, asof - x.lr); o.lrN = isNaN(x.lr) ? null : x.lr;
+  o.age = isNaN(x.ld) ? null : Math.max(0, asof - x.ld);
+  o.bk = arB(o.gap); o.lv = arLV(o.age); o.pct = x.bal > 0 ? x.amt / x.bal * 100 : 0;
+  var pts = 0, why = [];
+  if (x.live) {
+    if (o.sil == null) { pts += 25; why.push('No receipt on record'); }
+    else if (o.sil > 30) { pts += 30; why.push('Silent ' + o.sil + ' days'); }
+    else if (o.sil > 14) { pts += 22; why.push('Silent ' + o.sil + ' days'); }
+    else if (o.sil > 7) { pts += 12; why.push('Silent ' + o.sil + ' days'); }
+    if (o.gap <= 7 && (o.sil == null || o.sil > 7)) { pts += 10; why.push('Fresh arrear and gone quiet'); }
+    if (x.worse) { pts += 15; why.push('Arrear up ' + (x.arr - x.prevArr) + ' inst. since previous report'); }
+    if (o.first) { pts += 10; why.push('First-timer — only ' + o.gap + ' instalment' + (o.gap === 1 ? '' : 's') + ' missed so far'); }
+    if (o.young) { var ep = o.to <= 5 ? 30 : o.to <= 10 ? 25 : 20; pts += ep; why.push('Early default — dues already at instalment ' + o.to + ' (younger = riskier)'); }
+    if (o.pct >= 25) { pts += 10; why.push(o.pct.toFixed(0) + '% of balance overdue'); }
+    if (o.sil != null && o.sil <= 3) { pts -= 15; why.push('Paying again (receipt ' + o.sil + 'd ago)'); }
+    o.score = Math.max(0, Math.min(100, pts)); o.band = o.score >= 50 ? 'H' : o.score >= 30 ? 'M' : 'L';
+  } else { o.score = null; o.band = 'X'; }
+  o.why = why;
+  if (o.sil == null) o.sig = ['NO RECEIPT', 'r']; else if (o.sil <= 7) o.sig = ['PAYING · ' + o.sil + 'd ago', 'g']; else if (o.sil <= 30) o.sig = ['SILENT ' + o.sil + 'd', 'a']; else o.sig = ['SILENT ' + o.sil + 'd', 'r'];
+  return o;
+}
+function arFlags(x){
+  var f = '';
+  if (x.matured) f += '<span class="vp-tag s">MATURED</span> ';
+  if (x.first) f += '<span class="vp-tag n">FIRST-TIMER · ' + x.gap + '</span> ';
+  else if (x.isNew) f += '<span class="vp-tag s">NEW</span> ';
+  if (x.worse) f += '<span class="vp-tag r">▲ +' + (x.arr - x.prevArr) + '</span> ';
+  if (x.better) f += '<span class="vp-tag g">▼ −' + (x.prevArr - x.arr) + '</span> ';
+  if (x.young && x.live) f += '<span class="vp-tag ' + (x.to <= 10 ? 'r' : 'a') + '">🌱 EARLY · inst. ' + x.to + '</span> ';
+  return f;
+}
+function arCSS(){
+  if (document.getElementById('vp-arcss')) return;
+  var s = document.createElement('style'); s.id = 'vp-arcss';
+  s.textContent = '#tab-vp .ar-lk{cursor:pointer;color:var(--blue);font-weight:700;text-decoration:underline dotted;text-underline-offset:3px}#tab-vp .ar-lk:hover{text-decoration:underline}' +
+    '#tab-vp tr.ar-row{cursor:pointer}#tab-vp tr.ar-row:hover td{background:#f1f6ff}#tab-vp tr.ar-det>td{background:#f8fafd;text-align:left;padding:10px 12px}' +
+    '#tab-vp .ar-dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px}#tab-vp .ar-dg div{min-width:0}#tab-vp .ar-dg small{display:block;color:var(--mut);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}#tab-vp .ar-dg b{font-size:13px;overflow-wrap:anywhere}' +
+    '#tab-vp .ar-why{margin-top:8px;display:flex;flex-wrap:wrap;gap:5px}#tab-vp .ar-why span{background:#fff;border:1px solid #dadce0;border-radius:12px;padding:2px 9px;font-size:11.5px}' +
+    '#tab-vp .ar-dr{border:2px solid var(--blue)}#tab-vp .ar-x{float:right}#tab-vp .ar-n{white-space:nowrap}';
+  document.head.appendChild(s);
+}
+function acell(v, key, txt){ return v ? '<a class="ar-lk" data-act="ardrill" data-v="' + esc(key) + '">' + (txt == null ? nfmt(v) : txt) + '</a>' : '<span style="color:#9aa0a6">—</span>'; }
+function arStats(list){ return { n: list.length, amt: sum(list, function (x) { return x.amt; }), bal: sum(list, function (x) { return x.bal; }) }; }
+function pc1(a, b){ return b ? (a / b * 100).toFixed(0) + '%' : '—'; }
+function kcard(key, label, val, sub, cls){ return '<div style="display:contents;cursor:pointer" data-act="ardrill" data-v="' + esc(key) + '">' + kpi(label, val, sub, cls) + '</div>'; }
+
+/* drill-down definitions */
+function arDrill(key, L){
+  var p = key.split(':'), t = p[0], f, ti;
+  var live = function (x) { return x.live; }, mat = function (x) { return x.matured; };
+  if (t === 'st') { f = p[1] === 'live' ? live : p[1] === 'mat' ? mat : function () { return true; }; ti = p[1] === 'live' ? 'Live loans in arrear' : p[1] === 'mat' ? 'Matured loans in arrear' : 'All loans in arrear'; }
+  else if (t === 'bk') { f = function (x) { return (p[1] === 'live' ? x.live : p[1] === 'mat' ? x.matured : true) && x.bk === +p[2]; }; ti = (p[1] === 'live' ? 'Live' : p[1] === 'mat' ? 'Matured' : 'All') + ' · ' + AR_BK[+p[2]] + ' instalments overdue'; }
+  else if (t === 'lv') { f = function (x) { return (p[1] === 'live' ? x.live : p[1] === 'mat' ? x.matured : true) && x.lv === +p[2]; }; ti = (p[1] === 'live' ? 'Live' : p[1] === 'mat' ? 'Matured' : 'All') + ' · loan age ' + AR_LV[+p[2]]; }
+  else if (t === 'br') { f = function (x) { return x.b === p[1] && (p[2] === 'live' ? x.live : p[2] === 'mat' ? x.matured : true); }; ti = titleCase(p[1]) + (p[2] === 'live' ? ' · live loans' : p[2] === 'mat' ? ' · matured loans' : ' · all loans in arrear'); }
+  else if (t === 'tr') {
+    var m = { first: [function (x) { return x.first; }, '🆕 First-timers — only ' + S.ar.th + ' or fewer instalments missed'], worse: [function (x) { return x.worse; }, '📈 Worsening — more instalments overdue than the previous report'],
+      better: [function (x) { return x.better; }, '📉 Improving — fewer instalments overdue than the previous report'], same: [function (x) { return x.same; }, 'Unchanged since previous report'], isnew: [function (x) { return x.isNew; }, 'New in this report'],
+      young: [function (x) { return x.young; }, '🌱 Early defaults — dues began before instalment ' + S.ar.young] }[p[1]];
+    f = m[0]; ti = m[1];
+  }
+  else if (t === 'sx') { f = function (x) { return x.live && x.band === p[1]; }; ti = { H: '🔴 High stress', M: '🟠 Medium stress', L: '🟢 Low stress' }[p[1]] + ' — live loans'; }
+  else if (t === 'pay') { f = function (x) { return x.live && x.sil != null && x.sil <= 7; }; ti = '📞 Live loans paying again (receipt in last 7 days)'; }
+  else if (t === 'quiet') { f = function (x) { return x.live && (x.sil == null || x.sil > 30); }; ti = '🔕 Live loans silent for over 30 days'; }
+  else return null;
+  return { t: ti, list: L.filter(f) };
+}
+
+function arLoanTable(list, key, title, sub, mode){
+  var ar = S.ar, cur = S.sort.arl, rows = sortBy(list, cur), shown = rows.slice(0, ar.shown), stress = mode === 'stress', hasMat = rows.some(function (x) { return x.matured; }), nc = 13 + (hasMat ? 1 : 0);
+  var body = shown.map(function (x) {
+    var open = ar.open[x.no];
+    var r = '<tr class="ar-row" data-act="arloan" data-v="' + esc(x.no) + '"><td class="name l ar-n">' + (open ? '▾ ' : '▸ ') + esc(x.no) + '</td><td class="l">' + esc(x.name) + '</td><td class="l">' + esc(titleCase(x.b)) + '</td>' +
+      '<td>' + nfmt(x.dueE) + '</td><td>' + nfmt(x.paidE) + '</td><td><b style="color:#c5221f">' + nfmt(x.od) + '</b></td><td>' + nfmt(x.dueA) + '</td><td>' + nfmt(x.paidA) + '</td><td><b style="color:#c5221f">' + nfmt(x.odA) + '</b></td><td>' + nfmt(x.bal) + '</td><td>' + (x.lrN == null ? '—' : dayShort(x.lrN)) + '</td>' +
+      (hasMat ? '<td>' + (x.mdays == null ? '—' : '<b>' + nfmt(x.mdays) + 'd</b>') + '</td>' : '') +
+      (stress ? '<td><b>' + (x.score == null ? '—' : x.score) + '</b> <span class="vp-tag ' + (x.band === 'H' ? 'r' : x.band === 'M' ? 'a' : 'g') + '">' + (x.band === 'H' ? 'HIGH' : x.band === 'M' ? 'MED' : x.band === 'L' ? 'LOW' : '—') + '</span></td><td class="l" style="min-width:220px;white-space:normal">' + (x.why.length ? esc(x.why.join(' · ')) : '—') + '</td>' :
+        '<td class="l"><span class="vp-tag ' + x.sig[1] + '">' + x.sig[0] + '</span></td><td class="l">' + arFlags(x) + '</td>') + '</tr>';
+    if (open) r += '<tr class="ar-det"><td colspan="' + nc + '">' + arDetail(x) + '</td></tr>';
+    return r;
+  }).join('');
+  LAST.arrRows = LAST.arrRows || {};
+  LAST.arrRows[key] = [['Loan No', 'Customer', 'Branch', 'Status', 'Due EMI', 'Paid EMI', 'Overdue EMI', 'Due amount', 'Paid amount', 'Overdue amount', 'Unpaid range', 'Principal overdue', 'Interest overdue', 'Loan balance', 'EMI', 'Loan date', 'Last receipt', 'Silent days', 'Days since matured', 'Stress score', 'Flags']].concat(rows.map(function (x) {
+    return [x.no, x.name, titleCase(x.b), x.live ? 'Live' : 'Matured', x.dueE, x.paidE, x.od, x.dueA, x.paidA, x.odA, x.rng, x.prin, x.int, x.bal, x.emi, isNaN(x.ld) ? '' : dayIso(x.ld), x.lrN == null ? '' : dayIso(x.lrN), x.sil == null ? '' : x.sil, x.mdays == null ? '' : x.mdays, x.score == null ? '' : x.score, (x.first ? 'first-timer ' : '') + (x.worse ? 'worsening ' : '') + (x.young ? 'early-default' : '')]; }));
+  var tot = { dueE: sum(rows, function (x) { return x.dueE; }), paidE: sum(rows, function (x) { return x.paidE; }), od: sum(rows, function (x) { return x.od; }), dueA: sum(rows, function (x) { return x.dueA; }), paidA: sum(rows, function (x) { return x.paidA; }), odA: sum(rows, function (x) { return x.odA; }), bal: sum(rows, function (x) { return x.bal; }) };
+  var foot = rows.length > 1 ? '<tr class="tot"><td class="l" colspan="3">TOTAL · ' + rows.length + ' loans</td><td>' + nfmt(tot.dueE) + '</td><td>' + nfmt(tot.paidE) + '</td><td>' + nfmt(tot.od) + '</td><td>' + nfmt(tot.dueA) + '</td><td>' + nfmt(tot.paidA) + '</td><td>' + nfmt(tot.odA) + '</td><td>' + nfmt(tot.bal) + '</td><td colspan="' + (nc - 10) + '"></td></tr>' : '';
+  return card(title, (sub ? sub + ' · ' : '') + 'Due EMI = instalments fallen due · Paid EMI = paid · Overdue EMI = due − paid · amounts likewise · tap a loan for full customer details',
+    '<div class="vp-tw"><table class="vp-t"><thead><tr><th class="l" colspan="3"></th><th colspan="3" style="text-align:center;border-bottom:2px solid #1a73e8">EMIs (count)</th><th colspan="3" style="text-align:center;border-bottom:2px solid #1a73e8">Amount ₹</th><th colspan="' + (nc - 9) + '"></th></tr><tr>' + th('Loan', 'no', 'arl', cur, 1) + th('Customer', 'name', 'arl', cur, 1) + th('Branch', 'b', 'arl', cur, 1) +
+    th('Due', 'dueE', 'arl', cur) + th('Paid', 'paidE', 'arl', cur) + th('Overdue', 'od', 'arl', cur) + th('Due', 'dueA', 'arl', cur) + th('Paid', 'paidA', 'arl', cur) + th('Overdue', 'odA', 'arl', cur) + th('Balance ₹', 'bal', 'arl', cur) + th('Last receipt', 'lrN', 'arl', cur) + (hasMat ? th('Matured since', 'mdays', 'arl', cur) : '') +
+    (stress ? th('Stress', 'score', 'arl', cur) + '<th class="l">Why flagged</th>' : '<th class="l">Signal</th><th class="l">Flags</th>') + '</tr></thead><tbody>' + (body || '<tr><td colspan="' + nc + '">No loans in this list.</td></tr>') + foot + '</tbody></table></div>' +
+    (rows.length > shown.length ? '<div style="text-align:center;margin-top:8px"><button class="vp-btn ghost" data-act="armore">Show more (' + (rows.length - shown.length) + ' left)</button></div>' : '') +
+    '<div style="margin-top:8px"><button class="vp-btn ghost" data-act="arcsv" data-v="' + key + '">⬇ Download CSV (' + rows.length + ' loans)</button></div>', key === 'drill' ? 'ar-dr' : '');
+}
+function arDetail(x){
+  function f(l, v){ return '<div><small>' + l + '</small><b>' + v + '</b></div>'; }
+  var dt = function (d) { return isNaN(d) ? '—' : dayDMY(d); };
+  var h = '<div class="ar-dg">' + f('Customer', esc(x.name)) + f('Loan no', esc(x.no)) + f('Branch', esc(titleCase(x.b))) + f('Status', x.live ? 'Live' : 'Matured') +
+    f('Loan date', dt(x.ld) + (x.age != null ? ' · ' + x.age + ' days old' : '')) + f('Loan amount', '₹ ' + nfmt(x.loanAmt)) + f('EMI (daily)', '₹ ' + nfmt(x.emi)) + f('Tenure / paid', nfmt(x.ten) + ' / ' + nfmt(x.paid) + ' inst.') +
+    f('Due EMI / Paid / Overdue', nfmt(x.dueE) + ' / ' + nfmt(x.paidE) + ' / <span style="color:#c5221f">' + nfmt(x.od) + '</span>') + f('Due / Paid / Overdue ₹', nfmt(x.dueA) + ' / ' + nfmt(x.paidA) + ' / <span style="color:#c5221f">' + nfmt(x.odA) + '</span>') + f('Unpaid range', x.rng ? esc(x.rng) : '—') + f('First-timer', x.first ? 'Yes — ' + x.gap + ' missed' : 'No') + f('Early default', x.young ? 'Yes — range ends at inst. ' + x.to : 'No') + (x.matured ? f('Matured on (approx.)', x.matDate == null ? '—' : dayDMY(x.matDate)) + f('Days since matured', x.mdays == null ? '—' : nfmt(x.mdays) + ' days') : '') + f('First unpaid due date', dt(x.dd)) + f('Arrear amount', '₹ ' + nfmt(x.amt)) + f('Principal / interest', '₹ ' + nfmt(x.prin) + ' / ' + nfmt(x.int)) +
+    f('Principal collected', '₹ ' + nfmt(x.pc)) + f('Interest collected', '₹ ' + nfmt(x.ic)) + f('Loan balance', '₹ ' + nfmt(x.bal)) + f('Overdue vs balance', x.pct.toFixed(0) + '%') +
+    f('Last receipt', dt(x.lr) + (x.sil != null ? ' · ' + x.sil + ' days ago' : '')) + f('Previous report', x.inPrev ? nfmt(x.prevArr) + ' inst. · ₹ ' + nfmt(x.prevAmt) : '<span style="color:#1a73e8">Not in previous report</span>') +
+    (x.score != null ? f('Stress score', x.score + ' / 100') : '') + (x.ag ? f('Agent', esc(x.ag)) : '') + '</div>';
+  if (x.why.length) h += '<div class="ar-why">' + x.why.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '</div>';
+  return h;
+}
+
+function renderArrear(){
+  var A = S.A, ar = S.ar;
+  if (!A) return empty('Arrear data not available', esc(S.errA || 'The Arrear tab could not be loaded.') + '<br>Check that the sheet tab is published as CSV, then tap Refresh.');
+  arCSS();
+  var asof = arAsof(), all = A.rows.map(function (x) { return arEnrich(x, asof); }), L = all.filter(function (x) { return S.branch === 'All' || x.b === S.branch; });
+  if (!L.length) return empty('No arrear loans for ' + esc(titleCase(S.branch)), 'This branch has no loans in the report.');
+  var live = L.filter(function (x) { return x.live; }), mat = L.filter(function (x) { return x.matured; }), tot = arStats(L), sl = arStats(live), sm = arStats(mat);
+  var Lnew = L.filter(function (x) { return x.isNew; }), first = L.filter(function (x) { return x.first; }), worse = L.filter(function (x) { return x.worse; }), young = live.filter(function (x) { return x.young; });
+  var hi = live.filter(function (x) { return x.band === 'H'; }), me = live.filter(function (x) { return x.band === 'M'; });
+  var pay = live.filter(function (x) { return x.sil != null && x.sil <= 7; }), quiet = live.filter(function (x) { return x.sil == null || x.sil > 30; });
+  var cleared = A.cleared.filter(function (x) { return S.branch === 'All' || x.b === S.branch; });
+  var h = '';
+
+  var tabs = [['over', '📊 Overview'], ['track', '🆕 New & first-time'], ['stress', '🚨 Early stress'], ['branch', '🏢 Branch-wise'], ['mat', '⚖️ Matured'], ['all', '📋 All loans']];
+  h += '<div class="vp-card"><div class="vp-seg">' + tabs.map(function (v) { return '<button class="' + (ar.view === v[0] ? 'on' : '') + '" data-act="arview" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="vp-fgrid" style="margin-top:10px"><div><label>First-timer = instalments missed (To − Paid) up to</label><select id="vp-arth">' + [1, 2, 3, 5].map(function (n) { return '<option value="' + n + '"' + (n === ar.th ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
+    '<div><label>Early default = arrear range ends below instalment</label><select id="vp-aryoung">' + [10, 15, 20, 30, 40].map(function (n) { return '<option value="' + n + '"' + (n === ar.young ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
+    '<div><label>Report as on</label><input type="date" id="vp-arasof" value="' + dayIso(asof) + '"></div></div></div>';
+
+  if (ar.view === 'over') {
+    var pa = sum(L, function (x) { return x.paidA; }), da = sum(L, function (x) { return x.dueA; });
+    h += '<div class="vp-kpis">' + kcard('st:all', 'Overdue loans', nfmt(tot.n), inr(tot.amt) + ' arrear · ' + pc1(tot.amt, tot.bal) + ' of balance') + kcard('st:live', 'Live', nfmt(sl.n), inr(sl.amt) + ' · ' + pc1(sl.n, tot.n) + ' of loans') + kcard('st:mat', 'Matured', nfmt(sm.n), inr(sm.amt) + ' · ' + pc1(sm.n, tot.n) + ' of loans') + kpi('Paid vs due', pc1(pa, da), inr(pa) + ' paid of ' + inr(da) + ' due') + '</div>';
+  }
+  if (ar.view === 'mat') {
+    var md = mat.filter(function (x) { return x.mdays != null; });
+    h += '<div class="vp-kpis">' + kcard('st:mat', 'Matured loans', nfmt(sm.n), inr(sm.amt) + ' overdue') + kpi('Avg days since matured', md.length ? nfmt(sum(md, function (x) { return x.mdays; }) / md.length) + 'd' : '—', 'approx., Sundays skipped') + kpi('Matured over 180 days', nfmt(md.filter(function (x) { return x.mdays > 180; }).length), inr(arStats(md.filter(function (x) { return x.mdays > 180; })).amt)) + kpi('Recovered so far', pc1(sum(mat, function (x) { return x.paidA; }), sum(mat, function (x) { return x.dueA; })), 'paid vs due on these loans') + '</div>';
+  }
+  /* drill-down panel */
+  if (ar.drill) {
+    var dd = arDrill(ar.drill, L);
+    if (dd) h += '<div id="vp-ardrill"></div>' + '<div style="position:relative"><button class="vp-btn ghost ar-x" data-act="arclear" style="position:absolute;right:14px;top:12px;z-index:2">✕ Close</button>' + arLoanTable(dd.list, 'drill', '🔎 Drill-down — ' + dd.t, dd.list.length + ' loan' + (dd.list.length === 1 ? '' : 's') + ' · ' + inr(arStats(dd.list).amt) + ' arrear', ar.drill.indexOf('sx:') === 0 ? 'stress' : '') + '</div>';
+  }
+
+  var ins = [], list = function (a, f) { return a.map(f).join(', '); }, nm = function (x) { return esc(x.no) + ' ' + esc(x.name) + ' (' + esc(titleCase(x.b)) + ', ' + x.gap + ' inst., ' + inr(x.amt) + ')'; };
+
+  if (ar.view === 'over') {
+    /* status overview — Due EMI / Paid EMI / Overdue EMI and the same in amounts */
+    var Z = function (lst, k) { return sum(lst, function (x) { return x[k]; }); };
+    function srow(lab, lst, kk){
+      var s = arStats(lst), dE = Z(lst, 'dueE'), pE = Z(lst, 'paidE'), oE = Z(lst, 'od'), dA = Z(lst, 'dueA'), pA = Z(lst, 'paidA'), oA = Z(lst, 'odA');
+      var sil = lst.filter(function (x) { return (kk === 'mat' ? x.mdays : x.sil) != null; }), avg = sil.length ? Math.round(sum(sil, function (x) { return kk === 'mat' ? x.mdays : x.sil; }) / sil.length) + 'd' : '—';
+      return '<tr' + (kk === 'all' ? ' class="tot"' : '') + '><td class="name">' + lab + '</td><td>' + acell(s.n, 'st:' + kk) + '</td><td>' + nfmt(dE) + '</td><td>' + nfmt(pE) + '</td><td><b style="color:#c5221f">' + nfmt(oE) + '</b></td><td>' + pc1(oE, dE) + '</td><td>' + nfmt(dA) + '</td><td>' + nfmt(pA) + '</td><td><b style="color:#c5221f">' + nfmt(oA) + '</b></td><td>' + pc1(oA, dA) + '</td><td>' + nfmt(s.bal) + '</td><td>' + (kk === 'all' ? '—' : avg) + '</td></tr>';
+    }
+    h += card('📊 Status overview', 'Overdue loans split Live vs Matured, in EMIs and in rupees · tap a loan count to see the customers',
+      '<div class="vp-tw"><table class="vp-t"><thead><tr><th class="l" colspan="2"></th><th colspan="4" style="text-align:center;border-bottom:2px solid #1a73e8">EMIs (count)</th><th colspan="4" style="text-align:center;border-bottom:2px solid #1a73e8">Amount ₹</th><th colspan="2"></th></tr>' +
+      '<tr><th class="l">Status</th><th>Loans</th><th>Due</th><th>Paid</th><th>Overdue</th><th>Overdue %</th><th>Due</th><th>Paid</th><th>Overdue</th><th>Overdue %</th><th>Loan balance ₹</th><th>Avg days silent / since matured</th></tr></thead><tbody>' +
+      srow('🟢 Live', live, 'live') + srow('⚖️ Matured', mat, 'mat') + srow('TOTAL', L, 'all') + '</tbody></table></div>');
+    /* vintage buckets */
+    var mxA = 1, rowsB = AR_BK.map(function (lab, i) { var a = live.filter(function (x) { return x.bk === i; }), b = mat.filter(function (x) { return x.bk === i; }), sa = arStats(a), sb = arStats(b); mxA = Math.max(mxA, sa.amt, sb.amt); return { lab: lab, i: i, a: sa, b: sb }; });
+    h += card('⏳ Vintage buckets — instalments overdue', 'Arrear age for both categories · shading = arrear ₹ · tap to drill down',
+      '<div class="vp-tw"><table class="vp-t"><thead><tr><th class="l">Bucket (instalments)</th><th>Live loans</th><th>Live ₹</th><th>Live %</th><th>Matured loans</th><th>Matured ₹</th><th>Matured %</th></tr></thead><tbody>' +
+      rowsB.map(function (r) { return '<tr><td class="name">' + r.lab + '</td><td>' + acell(r.a.n, 'bk:live:' + r.i) + '</td><td' + heat(r.a.amt, mxA) + '>' + (r.a.amt ? nfmt(r.a.amt) : '—') + '</td><td>' + pc1(r.a.amt, sl.amt) + '</td><td>' + acell(r.b.n, 'bk:mat:' + r.i) + '</td><td' + heat(r.b.amt, mxA) + '>' + (r.b.amt ? nfmt(r.b.amt) : '—') + '</td><td>' + pc1(r.b.amt, sm.amt) + '</td></tr>'; }).join('') +
+      '<tr class="tot"><td>TOTAL</td><td>' + sl.n + '</td><td>' + nfmt(sl.amt) + '</td><td>100%</td><td>' + sm.n + '</td><td>' + nfmt(sm.amt) + '</td><td>100%</td></tr></tbody></table></div>');
+    var rowsL = AR_LV.map(function (lab, i) { var a = live.filter(function (x) { return x.lv === i; }), b = mat.filter(function (x) { return x.lv === i; }); return { lab: lab, i: i, a: arStats(a), b: arStats(b) }; });
+    h += card('🗓️ Loan vintage — how old were the loans that fell into arrear', 'Age of the loan since disbursal (by loan date)',
+      '<div class="vp-tw"><table class="vp-t"><thead><tr><th class="l">Loan age</th><th>Live loans</th><th>Live ₹</th><th>Matured loans</th><th>Matured ₹</th></tr></thead><tbody>' +
+      rowsL.map(function (r) { return '<tr><td class="name">' + r.lab + '</td><td>' + acell(r.a.n, 'lv:live:' + r.i) + '</td><td>' + (r.a.amt ? nfmt(r.a.amt) : '—') + '</td><td>' + acell(r.b.n, 'lv:mat:' + r.i) + '</td><td>' + (r.b.amt ? nfmt(r.b.amt) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>');
+    /* movement */
+    var mv = [['isnew', 'New in arrear', Lnew, 'not in the previous report'], ['worse', '📈 Worsening', worse, 'more instalments overdue'], ['same', 'Unchanged', L.filter(function (x) { return x.same; }), 'no payment against the arrear'], ['better', '📉 Improving', L.filter(function (x) { return x.better; }), 'fewer instalments overdue']];
+    h += card('🔄 Movement since the ' + esc(A.prevLabel) + ' (' + A.prevN + ' loans)', 'Tap a count to see the customers',
+      '<div class="vp-tw"><table class="vp-t"><thead><tr><th class="l">Movement</th><th>Loans</th><th>Overdue ₹</th><th class="l">Meaning</th></tr></thead><tbody>' + mv.map(function (m) { return '<tr><td class="name">' + m[1] + '</td><td>' + acell(m[2].length, 'tr:' + m[0]) + '</td><td>' + nfmt(sum(m[2], function (x) { return x.amt; })) + '</td><td class="l">' + m[3] + '</td></tr>'; }).join('') +
+      '<tr><td class="name">✅ Cleared</td><td>' + cleared.length + '</td><td>' + nfmt(sum(cleared, function (x) { return x.amt; })) + '</td><td class="l">left the arrear list</td></tr></tbody></table></div>');
+  }
+
+  if (ar.view === 'track') {
+    var cats = [['first', '🆕 First-timers', first, '≤ ' + ar.th + ' inst. missed'], ['young', '🌱 Early defaults', young, 'before inst. ' + ar.young], ['worse', '📈 Worsening', worse, 'more overdue than before'], ['isnew', '🆕 New in report', Lnew, 'not in previous report'], ['cleared', '✅ Cleared', cleared, 'left the list']];
+    h += '<div class="vp-kpis">' + cats.map(function (c) { return '<div style="display:contents;cursor:pointer" data-act="artrk" data-v="' + c[0] + '">' + kpi(c[1], nfmt(c[2].length), c[0] === 'cleared' ? inr(sum(c[2], function (x) { return x.amt; })) : inr(arStats(c[2]).amt) + ' · ' + c[3], ar.trk === c[0] ? 'warn' : '') + '</div>'; }).join('') + '</div>';
+    h += '<div class="vp-card vp-note" style="font-size:12.5px;line-height:1.6"><b>How to read:</b> <b>First-timer</b> = Live loan where <i>Arrear To − Paid</i> is ' + ar.th + ' or less — only the first ' + ar.th + ' instalment' + (ar.th > 1 ? 's are' : ' is') + ' missed, so it has just slipped and an immediate call can pull it back. <b>Early default</b> = Live loan whose unpaid range <i>ends before instalment ' + ar.young + '</i> — dues began almost as soon as collection started; the lower the instalment number, the higher it is ranked. <b>New in report</b> = not in the ' + esc(A.prevLabel) + '.</div>';
+    if (ar.trk === 'cleared') {
+      h += card('✅ Cleared since the previous report', cleared.length + ' loans no longer in arrear · ' + inr(sum(cleared, function (x) { return x.amt; })) + ' (paid up or closed)',
+        cleared.length ? '<div class="vp-tw"><table class="vp-t"><thead><tr><th class="l">Loan</th><th class="l">Customer</th><th class="l">Branch</th><th>Was inst. overdue</th><th>Was arrear ₹</th><th class="l">Was</th></tr></thead><tbody>' + cleared.map(function (x) { return '<tr><td class="name l">' + esc(x.no) + '</td><td class="l">' + esc(x.name) + '</td><td class="l">' + esc(titleCase(x.b)) + '</td><td>' + x.arr + '</td><td>' + nfmt(x.amt) + '</td><td class="l">' + (x.live ? 'Live' : 'Matured') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="vp-sub">No loan has left the arrear list since the previous report.</div>');
+    } else {
+      var cat = cats.filter(function (c) { return c[0] === ar.trk; })[0];
+      h += arLoanTable(cat[2], 'trk', cat[1], cat[2].length + ' loans · ' + inr(arStats(cat[2]).amt) + ' arrear' + (ar.trk === 'young' ? ' · youngest (lowest instalment) first' : ''), '');
+    }
+  }
+
+  if (ar.view === 'stress') {
+    var lowL = live.filter(function (x) { return x.band === 'L'; }), sel = ar.band === 'all' ? live : ar.band === 'H' ? hi : ar.band === 'M' ? me : live.filter(function (x) { return x.band !== 'L'; });
+    h += '<div class="vp-kpis">' + [['H', '🔴 High stress', hi], ['M', '🟠 Medium', me], ['L', '🟢 Low', lowL]].map(function (c) { return '<div style="display:contents;cursor:pointer" data-act="arband" data-v="' + c[0] + '">' + kpi(c[1], nfmt(c[2].length), inr(arStats(c[2]).amt) + ' arrear', ar.band === c[0] ? 'warn' : '') + '</div>'; }).join('') +
+      '<div style="display:contents;cursor:pointer" data-act="arband" data-v="act">' + kpi('Needs action', nfmt(hi.length + me.length), 'high + medium', ar.band === 'act' ? 'warn' : '') + '</div></div>';
+    h += '<div class="vp-card vp-note" style="font-size:12.5px;line-height:1.7"><b>Stress score (live loans, 0–100):</b> silent since last receipt (+12 / +22 / +30 beyond 7 / 14 / 30 days, +25 if never) · fresh arrear and gone quiet +10 · arrear rising vs previous report +15 · first-timer (To − Paid ≤ ' + ar.th + ') +10 · early default +30 / +25 / +20 when the range ends by instalment 5 / 10 / ' + ar.young + ' · ≥ 25% of balance overdue +10 · paying again (receipt ≤ 3 days) −15. <b>High ≥ 50 · Medium 30–49 · Low &lt; 30.</b> Matured loans are not scored — see the Matured tab.</div>';
+    h += arLoanTable(sel, 'stress', '🚨 Early-stress radar', sel.length + ' live loans · highest score first', 'stress');
+  }
+
+  if (ar.view === 'branch') {
+    var bm = {}; L.forEach(function (x) { var o = bm[x.b] || (bm[x.b] = { b: x.b, name: titleCase(x.b), n: 0, amt: 0, bal: 0, liveN: 0, liveAmt: 0, matN: 0, matAmt: 0, firstN: 0, youngN: 0, hiN: 0, worseN: 0 }); o.n++; o.amt += x.amt; o.bal += x.bal; if (x.live) { o.liveN++; o.liveAmt += x.amt; if (x.young) o.youngN++; if (x.band === 'H') o.hiN++; } else { o.matN++; o.matAmt += x.amt; } if (x.first) o.firstN++; if (x.worse) o.worseN++; });
+    var cur = S.sort.arb, br = sortBy(Object.keys(bm).map(function (k) { var o = bm[k]; o.ovr = o.bal ? o.amt / o.bal * 100 : 0; return o; }), cur), mx = Math.max.apply(null, br.map(function (r) { return r.amt; }).concat(1));
+    h += card('🏢 Branch-wise arrear', 'Tap a number to see the customers · tap a heading to sort',
+      '<div class="vp-tw"><table class="vp-t"><thead><tr>' + th('Branch', 'name', 'arb', cur, 1) + th('Loans', 'n', 'arb', cur) + th('Arrear ₹', 'amt', 'arb', cur) + th('Live', 'liveN', 'arb', cur) + th('Live ₹', 'liveAmt', 'arb', cur) + th('Matured', 'matN', 'arb', cur) + th('Matured ₹', 'matAmt', 'arb', cur) + th('Overdue / bal', 'ovr', 'arb', cur) + th('First-timers', 'firstN', 'arb', cur) + th('Early default', 'youngN', 'arb', cur) + th('Worsening', 'worseN', 'arb', cur) + th('High stress', 'hiN', 'arb', cur) + '</tr></thead><tbody>' +
+      br.map(function (r) { return '<tr><td class="name">' + acell(1, 'br:' + r.b, esc(r.name)) + '</td><td>' + acell(r.n, 'br:' + r.b) + '</td><td><b>' + nfmt(r.amt) + '</b><span class="bar" style="width:' + Math.max(2, r.amt / mx * 46).toFixed(0) + 'px"></span></td><td>' + acell(r.liveN, 'br:' + r.b + ':live') + '</td><td>' + nfmt(r.liveAmt) + '</td><td>' + acell(r.matN, 'br:' + r.b + ':mat') + '</td><td>' + nfmt(r.matAmt) + '</td><td>' + r.ovr.toFixed(0) + '%</td><td>' + (r.firstN ? '<span class="vp-tag n">' + r.firstN + '</span>' : '—') + '</td><td>' + (r.youngN ? '<span class="vp-tag a">' + r.youngN + '</span>' : '—') + '</td><td>' + (r.worseN ? '<span class="vp-tag r">' + r.worseN + '</span>' : '—') + '</td><td>' + (r.hiN ? '<span class="vp-tag r">' + r.hiN + '</span>' : '—') + '</td></tr>'; }).join('') +
+      '</tbody></table></div>');
+  }
+
+  if (ar.view === 'mat') h += mat.length ? arLoanTable(mat, 'mat', '⚖️ Matured loans — full balance overdue', mat.length + ' loans · ' + inr(sm.amt) + ' · need settlement / legal follow-up, not routine calls', '') : empty('No matured loans in this selection', '');
+  if (ar.view === 'all') {
+    var q = (ar.q || '').toLowerCase(), l2 = q ? L.filter(function (x) { return (x.no + ' ' + x.name + ' ' + x.b).toLowerCase().indexOf(q) > -1; }) : L;
+    h += '<div class="vp-card"><input id="vp-arq" placeholder="Search loan no, customer or branch…" value="' + esc(ar.q) + '" style="width:100%"></div>' + arLoanTable(l2, 'all', '📋 All loans in arrear', l2.length + ' loans', '');
+  }
+
+  /* insights */
+  ins.push({ i: '🏦', t: '<b>' + tot.n + ' loans are overdue — ' + inr(tot.amt) + ' (' + pc1(tot.amt, tot.bal) + ' of their balance).</b> ' + sl.n + ' Live (' + inr(sl.amt) + ') are recoverable by follow-up; ' + sm.n + ' Matured (' + inr(sm.amt) + ', ' + pc1(sm.amt, tot.amt) + ' of the arrear) need settlement or legal action.' });
+  if (first.length) ins.push({ i: '🆕', c: 'a', t: '<b>' + first.length + ' live loans have just slipped — only ' + ar.th + ' or fewer instalments missed (' + inr(arStats(first).amt) + ')</b> — the cheapest to recover if called now. Largest: ' + list(first.slice().sort(function (a, b) { return b.amt - a.amt; }).slice(0, 3), nm) + '.' });
+  if (young.length) ins.push({ i: '🌱', c: 'r', t: '<b>' + young.length + ' live loan' + (young.length > 1 ? 's' : '') + ' went into arrear before instalment ' + ar.young + '</b> (' + inr(arStats(young).amt) + ') — collection had barely started; points to appraisal or verification gaps. Youngest: ' + list(young.slice().sort(function (a, b) { return a.to - b.to; }).slice(0, 4), function (x) { return esc(x.no) + ' (' + esc(titleCase(x.b)) + ', unpaid ' + esc(x.rng) + ')'; }) + '.' });
+  var fq = first.filter(function (x) { return x.live && (x.sil == null || x.sil > 7); });
+  if (fq.length) ins.push({ i: '🔕', c: 'r', t: '<b>Early stress — ' + fq.length + ' first-timer' + (fq.length > 1 ? 's have' : ' has') + ' also stopped paying (no receipt for over 7 days):</b> ' + list(fq.slice().sort(function (a, b) { return b.amt - a.amt; }).slice(0, 4), nm) + '.' });
+  if (worse.length) ins.push({ i: '📈', c: 'r', t: '<b>' + worse.length + ' loans got worse since the ' + esc(A.prevLabel) + '</b> (' + inr(arStats(worse).amt) + '); ' + L.filter(function (x) { return x.same; }).length + ' did not move at all — no payment against the arrear. Biggest rise: ' + list(worse.slice().sort(function (a, b) { return (b.arr - b.prevArr) - (a.arr - a.prevArr); }).slice(0, 3), function (x) { return esc(x.no) + ' (+' + (x.arr - x.prevArr) + ' inst.)'; }) + '.' });
+  if (pay.length) ins.push({ i: '📞', c: 'g', t: '<b>' + pay.length + ' live loans are paying again but still in arrear (' + inr(arStats(pay).amt) + ')</b> — a call now can turn part-payment into clearing the arrear: ' + list(pay.slice().sort(function (a, b) { return b.amt - a.amt; }).slice(0, 4), function (x) { return esc(x.no) + ' (' + x.gap + ' inst., ' + inr(x.amt) + ')'; }) + '.' });
+  if (quiet.length) ins.push({ i: '🚪', c: 'r', t: '<b>' + quiet.length + ' live loans silent for over 30 days (' + inr(arStats(quiet).amt) + ')</b> — likely to roll into Matured losses; schedule field visits: ' + list(quiet.slice().sort(function (a, b) { return b.amt - a.amt; }).slice(0, 4), function (x) { return esc(x.no) + ' (' + esc(titleCase(x.b)) + ')'; }) + '.' });
+  if (S.branch === 'All') { var bm2 = {}; L.forEach(function (x) { bm2[x.b] = (bm2[x.b] || 0) + x.amt; }); var tb = Object.keys(bm2).sort(function (x, y) { return bm2[y] - bm2[x]; }).slice(0, 3); ins.push({ i: '🏢', t: '<b>Heaviest branches:</b> ' + list(tb, function (b) { return titleCase(b) + ' (' + inr(bm2[b]) + ')'; }) + ' — ' + pc1(sum(tb, function (b) { return bm2[b]; }), tot.amt) + ' of all arrear.' }); }
+  var bg = L.slice().sort(function (x, y) { return y.amt - x.amt; })[0];
+  ins.push({ i: '🎯', t: '<b>Largest single arrear:</b> ' + nm(bg) + ' — ' + (bg.live ? 'live' : 'matured') + '.' });
+  if (cleared.length) ins.push({ i: '✅', c: 'g', t: '<b>' + cleared.length + ' loans (' + inr(sum(cleared, function (x) { return x.amt; })) + ') have left the arrear list</b> since the previous report.' });
+  h += card('💡 Insights', 'Auto-generated · “instalments overdue” is the report’s own Arrear count', insights(ins));
+  return h;
+}
+
+/* ════════════════════════════════════════
    SHELL — login, filters, tabs, events
 ════════════════════════════════════════ */
 function mount(){
@@ -1592,7 +1899,7 @@ function doLogin(){
 }
 function renderApp(){
   $('vp-root').innerHTML = '<div class="vp"><div class="vp-top"><div><h1>📈 VP Dashboard</h1><small id="vp-meta">Loading data…</small></div><div class="vp-tact"><button class="vp-btn ghost" data-act="refresh">⟳ Refresh</button><button class="vp-btn ghost" data-act="logout">Logout</button></div></div>' +
-    '<div class="vp-tabs"><button data-act="tab" data-v="os">🏦 OS<small>Outstanding</small></button><button data-act="tab" data-v="ta">🚗 TA<small>Travel allowance</small></button><button data-act="tab" data-v="visit">📍 Visit<small>Visits · calls · duplicates</small></button><button data-act="tab" data-v="rr">🎯 Daily RR<small>Targets · required run-rate</small></button></div>' +
+    '<div class="vp-tabs"><button data-act="tab" data-v="os">🏦 OS<small>Outstanding</small></button><button data-act="tab" data-v="ta">🚗 TA<small>Travel allowance</small></button><button data-act="tab" data-v="visit">📍 Visit<small>Visits · calls · duplicates</small></button><button data-act="tab" data-v="rr">🎯 Daily RR<small>Targets · required run-rate</small></button><button data-act="tab" data-v="ar">⚠️ Arrear<small>New · first-time · stress</small></button></div>' +
     '<div class="vp-filters" id="vp-filters"></div><div id="vp-body"><div class="vp-load"><div class="sp"></div>Loading…</div></div></div>';
   buildFilters();
 }
@@ -1649,17 +1956,18 @@ function paint(){
   var meta = $('vp-meta');
   document.querySelectorAll('#vp-root .vp-tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === S.tab); });
   var fgc = document.querySelectorAll('#vp-filters .vp-fgrid > div'), chp = document.querySelector('#vp-filters .vp-chips');
-  fgc.forEach(function (dv, ix) { if (ix === 0) return; dv.style.display = ix === 3 ? (S.tab === 'visit' ? '' : 'none') : (S.tab === 'rr' ? 'none' : ''); });
-  if (chp) chp.style.display = S.tab === 'rr' ? 'none' : '';
+  fgc.forEach(function (dv, ix) { if (ix === 0) return; dv.style.display = ix === 3 ? (S.tab === 'visit' ? '' : 'none') : (S.tab === 'rr' || S.tab === 'ar' ? 'none' : ''); });
+  if (chp) chp.style.display = S.tab === 'rr' || S.tab === 'ar' ? 'none' : '';
   if (meta) {
     var parts = [];
     if (S.T) parts.push('OS / TA: ' + S.T.months[0].label + ' → ' + S.T.months[S.T.months.length - 1].label);
     if (S.R) parts.push('Daily RR: ' + S.R.rows.length + ' branches');
+    if (S.A) parts.push('Arrear: ' + S.A.rows.length + ' loans');
     if (S.V) parts.push('Visits: ' + dayDMY(S.V.minDay) + ' → ' + dayDMY(S.V.maxDay) + ' · ' + nfmt(S.V.rows.length) + ' entries');
     meta.textContent = S.loading ? 'Loading data…' : (parts.join('  ·  ') || 'No data') + (S.loadedAt ? '  ·  updated ' + p2(S.loadedAt.getHours()) + ':' + p2(S.loadedAt.getMinutes()) : '');
   }
   if (S.loading) { body.innerHTML = '<div class="vp-load"><div class="sp"></div>Fetching the latest sheet data…</div>'; return; }
-  try { body.innerHTML = S.tab === 'os' ? renderOS() : S.tab === 'ta' ? renderTA() : S.tab === 'rr' ? renderRR() : renderVisit(); }
+  try { body.innerHTML = S.tab === 'os' ? renderOS() : S.tab === 'ta' ? renderTA() : S.tab === 'rr' ? renderRR() : S.tab === 'ar' ? renderArrear() : renderVisit(); }
   catch (e) { console.error('VP render error', e); body.innerHTML = '<div class="vp-card"><div class="vp-empty"><b>Something went wrong while building this view</b>' + esc(e.message || e) + '</div></div>'; }
 }
 function load(){
@@ -1667,7 +1975,8 @@ function load(){
   var p1 = fetchCSV(TLOS_CSV).then(buildTlos).then(function (t) { S.T = t; S.errT = ''; }).catch(function (e) { S.T = null; S.errT = 'tlos tab: ' + (e.message || e); console.error(e); });
   var p2_ = fetchCSV(SHEET1_CSV).then(buildVisits).then(function (v) { S.V = v; S.errV = ''; }).catch(function (e) { S.V = null; S.errV = 'Sheet1 tab: ' + (e.message || e); console.error(e); });
   var p3_ = fetchCSV(RR_CSV).then(buildRR).then(function (v) { S.R = v; S.errR = ''; }).catch(function (e) { S.R = null; S.errR = 'Daily RR tab: ' + (e.message || e); console.error(e); });
-  Promise.all([p1, p2_, p3_]).then(function () {
+  var p4_ = fetchCSV(ARREAR_CSV).then(buildArrear).then(function (v) { S.A = v; S.errA = ''; }).catch(function (e) { S.A = null; S.errA = 'Arrear tab: ' + (e.message || e); console.error(e); });
+  Promise.all([p1, p2_, p3_, p4_]).then(function () {
     S.loading = false; S.loadedAt = new Date();
     if (isNaN(S.from) || isNaN(S.to)) setRange('all');
     buildFilters(); paint();
@@ -1681,7 +1990,7 @@ function onClick(e){
   var act = el.getAttribute('data-act'), v = el.getAttribute('data-v');
   switch (act) {
     case 'login': doLogin(); break;
-    case 'logout': S.ok = false; S.T = S.V = null; S.loaded = false; S.branch = 'All'; S.staff = 'All'; S.from = S.to = NaN; S.R = null; S.rr = { asof: NaN, end: NaN, hol: '', today: true, mode: 'abs' }; mount(); break;
+    case 'logout': S.ok = false; S.T = S.V = null; S.loaded = false; S.branch = 'All'; S.staff = 'All'; S.from = S.to = NaN; S.R = null; S.A = null; S.rr = { asof: NaN, end: NaN, hol: '', today: true, mode: 'abs' }; mount(); break;
     case 'refresh': load(); break;
     case 'tab': S.tab = v; paint(); break;
     case 'osview': S.osView = v; paint(); break;
@@ -1691,13 +2000,22 @@ function onClick(e){
     case 'rrmode': S.rr.mode = v; paint(); break;
     case 'rrtoday': S.rr.today = v === '1'; paint(); break;
     case 'rrbranch': S.branch = v; syncFilters(); paint(); scrollTop_(); break;
+    case 'arview': S.ar.view = v; S.ar.shown = 30; S.ar.drill = ''; S.sort.arl = v === 'stress' ? { k: 'score', d: -1 } : { k: 'amt', d: -1 }; paint(); break;
+    case 'armore': S.ar.shown += 30; paint(); break;
+    case 'ardrill': S.ar.drill = v; S.ar.shown = 30; paint(); { var dr = $('vp-ardrill'); if (dr && dr.scrollIntoView) dr.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break;
+    case 'arclear': S.ar.drill = ''; paint(); break;
+    case 'arloan': S.ar.open[v] = !S.ar.open[v]; paint(); break;
+    case 'artrk': S.ar.trk = v; S.ar.shown = 30; S.sort.arl = v === 'young' ? { k: 'to', d: 1 } : { k: 'amt', d: -1 }; paint(); break;
+    case 'arband': S.ar.band = v; S.ar.shown = 30; paint(); break;
+    case 'arbranch': S.branch = v; S.ar.view = 'early'; syncFilters(); paint(); scrollTop_(); break;
+    case 'arcsv': downloadCSV('VP_arrear_' + v + '.csv', (LAST.arrRows || {})[v] || []); break;
     case 'taview': S.ta = v; paint(); break;
     case 'range': setRange(v); paint(); break;
     case 'latest': if (S.T) { var m = S.T.months[S.T.months.length - 1]; S.from = m.start; S.to = m.end; syncFilters(); paint(); } break;
     case 'branch': S.branch = v; S.staff = 'All'; syncFilters(); paint(); scrollTop_(); break;
     case 'staff': S.staff = v; syncFilters(); paint(); scrollTop_(); break;
     case 'sort': {
-      var tb = el.getAttribute('data-tbl'), k = el.getAttribute('data-k'), cur = S.sort[tb], asc = ['name', 'b', 'br', 'tagS', 'bs', 'staff', 'stS'].indexOf(k) > -1;
+      var tb = el.getAttribute('data-tbl'), k = el.getAttribute('data-k'), cur = S.sort[tb], asc = ['no', 'name', 'b', 'br', 'tagS', 'bs', 'staff', 'stS'].indexOf(k) > -1;
       S.sort[tb] = (cur.k === k) ? { k: k, d: -cur.d } : { k: k, d: asc ? 1 : -1 }; paint(); break;
     }
     case 'moredates': S.dateShown += 31; paint(); break;
@@ -1722,6 +2040,9 @@ function scrollTop_(){ var f = $('vp-filters'); if (f && f.scrollIntoView) f.scr
 function onChange(e){
   var id = e.target.id;
   if (id === 'vp-branch') { S.branch = e.target.value; S.staff = 'All'; syncFilters(); paint(); }
+  else if (id === 'vp-arth') { S.ar.th = +e.target.value; paint(); }
+  else if (id === 'vp-aryoung') { S.ar.young = +e.target.value; paint(); }
+  else if (id === 'vp-arasof') { var q3 = isoToDay(e.target.value); if (!isNaN(q3)) { S.ar.asof = q3; paint(); } }
   else if (id === 'vp-rrasof') { var q = isoToDay(e.target.value); if (!isNaN(q)) { S.rr.asof = q; paint(); } }
   else if (id === 'vp-rrend') { var q2 = isoToDay(e.target.value); if (!isNaN(q2)) { S.rr.end = q2; paint(); } }
   else if (id === 'vp-rrhol') { S.rr.hol = e.target.value; paint(); }
@@ -1734,6 +2055,7 @@ function onChange(e){
   }
 }
 function onInput(e){
+  if (e.target.id === 'vp-arq') { S.ar.q = e.target.value; S.ar.shown = 40; var p = e.target.selectionStart; paint(); var q = $('vp-arq'); if (q) { q.focus(); try { q.setSelectionRange(p, p); } catch (x) {} } return; }
   if (e.target.id === 'vp-dupq') { S.dupQ = e.target.value; S.dupShown = 25; $('vp-duplist').innerHTML = dupList(S._groups || []); }
 }
 
