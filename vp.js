@@ -17,6 +17,7 @@ var TLOS_CSV  = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTVsWPB-TdY99_D
 var SHEET1_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTVsWPB-TdY99_DunQrRe4HLDWMsPLFYvbY4n_ZBjbm40TYQXoeln7O-o3o9RcmZAnkP-D3NAl0nA7Y/pub?gid=0&single=true&output=csv';
 
 var ARREAR_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTVsWPB-TdY99_DunQrRe4HLDWMsPLFYvbY4n_ZBjbm40TYQXoeln7O-o3o9RcmZAnkP-D3NAl0nA7Y/pub?gid=392850947&single=true&output=csv';   /* Arrear tab */
+var LEGAL_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTVsWPB-TdY99_DunQrRe4HLDWMsPLFYvbY4n_ZBjbm40TYQXoeln7O-o3o9RcmZAnkP-D3NAl0nA7Y/pub?gid=1142020398&single=true&output=csv';   /* Legal tab — linked to Arrear by Loan No */
 var RR_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTVsWPB-TdY99_DunQrRe4HLDWMsPLFYvbY4n_ZBjbm40TYQXoeln7O-o3o9RcmZAnkP-D3NAl0nA7Y/pub?gid=1584921173&single=true&output=csv';   /* Daily RR tab */
 
 /* Official branch names (same list as the backend). Anything spelled slightly
@@ -1661,6 +1662,7 @@ function arEnrich(x, asof){
   o.mdays = o.matDate == null ? null : Math.max(0, asof - o.matDate);
   o.first = x.live && o.gap <= S.ar.th;                               /* first-timer: only 1–2 instalments missed so far */
   o.young = x.live && o.to < S.ar.young;                              /* early default: the unpaid range ends before instalment N */
+  o.lg = (S.L && S.L.map[lgNo(x.no)]) || null;                          /* linked legal record (by Loan No) */
   o.sil = isNaN(x.lr) ? null : Math.max(0, asof - x.lr); o.lrN = isNaN(x.lr) ? null : x.lr;
   o.age = isNaN(x.ld) ? null : Math.max(0, asof - x.ld);
   o.bk = arB(o.gap); o.lv = arLV(o.age); o.pct = x.bal > 0 ? x.amt / x.bal * 100 : 0;
@@ -1684,6 +1686,7 @@ function arEnrich(x, asof){
 }
 function arFlags(x){
   var f = '';
+  if (x.lg) f += lgTag(x.lg) + ' ';
   if (x.matured) f += '<span class="vp-tag s">MATURED</span> ';
   if (x.first) f += '<span class="vp-tag n">FIRST-TIMER · ' + x.gap + '</span> ';
   else if (x.isNew) f += '<span class="vp-tag s">NEW</span> ';
@@ -1697,7 +1700,7 @@ function arCSS(){
   var s = document.createElement('style'); s.id = 'vp-arcss';
   s.textContent = '#tab-vp .ar-lk{cursor:pointer;color:var(--blue);font-weight:700;text-decoration:underline dotted;text-underline-offset:3px}#tab-vp .ar-lk:hover{text-decoration:underline}' +
     '#tab-vp tr.ar-row{cursor:pointer}#tab-vp tr.ar-row:hover td{background:#f1f6ff}#tab-vp tr.ar-det>td{background:#f8fafd;text-align:left;padding:10px 12px}' +
-    '#tab-vp .ar-dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px}#tab-vp .ar-dg div{min-width:0}#tab-vp .ar-dg small{display:block;color:var(--mut);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}#tab-vp .ar-dg b{font-size:13px;overflow-wrap:anywhere}' +
+    '#tab-vp .ar-dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px}#tab-vp .ar-dg div{min-width:0}#tab-vp .ar-dg small{display:block;color:var(--mut);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}#tab-vp .ar-dg b{font-size:13px;overflow-wrap:anywhere;white-space:normal}#tab-vp .ar-dw{position:sticky;left:0;width:min(940px,86vw);white-space:normal}#tab-vp .ar-dw .ar-stp{margin-top:6px}' +
     '#tab-vp .ar-why{margin-top:8px;display:flex;flex-wrap:wrap;gap:5px}#tab-vp .ar-why span{background:#fff;border:1px solid #dadce0;border-radius:12px;padding:2px 9px;font-size:11.5px}' +
     '#tab-vp .ar-dr{border:2px solid var(--blue)}#tab-vp .ar-x{float:right}#tab-vp .ar-n{white-space:nowrap}';
   document.head.appendChild(s);
@@ -1722,6 +1725,7 @@ function arDrill(key, L){
     f = m[0]; ti = m[1];
   }
   else if (t === 'sx') { f = function (x) { return x.live && x.band === p[1]; }; ti = { H: '🔴 High stress', M: '🟠 Medium stress', L: '🟢 Low stress' }[p[1]] + ' — live loans'; }
+  else if (t === 'lg') { f = p[1] === 'matno' ? function (x) { return x.matured && !x.lg; } : p[1] === 'livno' ? function (x) { return x.live && !x.lg; } : function (x) { return !!x.lg; }; ti = p[1] === 'matno' ? '🚩 Matured loans not yet in legal' : p[1] === 'livno' ? 'Live loans not yet in legal' : '⚖️ Loans under legal'; }
   else if (t === 'pay') { f = function (x) { return x.live && x.sil != null && x.sil <= 7; }; ti = '📞 Live loans paying again (receipt in last 7 days)'; }
   else if (t === 'quiet') { f = function (x) { return x.live && (x.sil == null || x.sil > 30); }; ti = '🔕 Live loans silent for over 30 days'; }
   else return null;
@@ -1737,7 +1741,7 @@ function arLoanTable(list, key, title, sub, mode){
       (hasMat ? '<td>' + (x.mdays == null ? '—' : '<b>' + nfmt(x.mdays) + 'd</b>') + '</td>' : '') +
       (stress ? '<td><b>' + (x.score == null ? '—' : x.score) + '</b> <span class="vp-tag ' + (x.band === 'H' ? 'r' : x.band === 'M' ? 'a' : 'g') + '">' + (x.band === 'H' ? 'HIGH' : x.band === 'M' ? 'MED' : x.band === 'L' ? 'LOW' : '—') + '</span></td><td class="l" style="min-width:220px;white-space:normal">' + (x.why.length ? esc(x.why.join(' · ')) : '—') + '</td>' :
         '<td class="l"><span class="vp-tag ' + x.sig[1] + '">' + x.sig[0] + '</span></td><td class="l">' + arFlags(x) + '</td>') + '</tr>';
-    if (open) r += '<tr class="ar-det"><td colspan="' + nc + '">' + arDetail(x) + '</td></tr>';
+    if (open) r += '<tr class="ar-det"><td colspan="' + nc + '"><div class="ar-dw">' + arDetail(x) + '</div></td></tr>';
     return r;
   }).join('');
   LAST.arrRows = LAST.arrRows || {};
@@ -1761,6 +1765,8 @@ function arDetail(x){
     f('Principal collected', '₹ ' + nfmt(x.pc)) + f('Interest collected', '₹ ' + nfmt(x.ic)) + f('Loan balance', '₹ ' + nfmt(x.bal)) + f('Overdue vs balance', x.pct.toFixed(0) + '%') +
     f('Last receipt', dt(x.lr) + (x.sil != null ? ' · ' + x.sil + ' days ago' : '')) + f('Previous report', x.inPrev ? nfmt(x.prevArr) + ' inst. · ₹ ' + nfmt(x.prevAmt) : '<span style="color:#1a73e8">Not in previous report</span>') +
     (x.score != null ? f('Stress score', x.score + ' / 100') : '') + (x.ag ? f('Agent', esc(x.ag)) : '') + '</div>';
+  if (x.lg) h += '<div style="margin-top:10px;font-weight:800;font-size:12px;color:#4a1d96">⚖️ LEGAL JOURNEY</div>' + lgStepper(x.lg);
+  if (x.lg) h += '<div style="margin-top:8px"><button class="vp-btn" data-act="arlegal" data-v="' + esc(x.no) + '">⚖️ Open legal file</button></div>';
   if (x.why.length) h += '<div class="ar-why">' + x.why.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '</div>';
   return h;
 }
@@ -1768,7 +1774,7 @@ function arDetail(x){
 function renderArrear(){
   var A = S.A, ar = S.ar;
   if (!A) return empty('Arrear data not available', esc(S.errA || 'The Arrear tab could not be loaded.') + '<br>Check that the sheet tab is published as CSV, then tap Refresh.');
-  arCSS();
+  arCSS(); lgCSS();
   var asof = arAsof(), all = A.rows.map(function (x) { return arEnrich(x, asof); }), L = all.filter(function (x) { return S.branch === 'All' || x.b === S.branch; });
   if (!L.length) return empty('No arrear loans for ' + esc(titleCase(S.branch)), 'This branch has no loans in the report.');
   var live = L.filter(function (x) { return x.live; }), mat = L.filter(function (x) { return x.matured; }), tot = arStats(L), sl = arStats(live), sm = arStats(mat);
@@ -1778,7 +1784,7 @@ function renderArrear(){
   var cleared = A.cleared.filter(function (x) { return S.branch === 'All' || x.b === S.branch; });
   var h = '';
 
-  var tabs = [['over', '📊 Overview'], ['track', '🆕 New & first-time'], ['stress', '🚨 Early stress'], ['branch', '🏢 Branch-wise'], ['mat', '⚖️ Matured'], ['all', '📋 All loans']];
+  var tabs = [['over', '📊 Overview'], ['track', '🆕 New & first-time'], ['stress', '🚨 Early stress'], ['legal', '⚖️ Legal'], ['branch', '🏢 Branch-wise'], ['mat', '⚖️ Matured'], ['all', '📋 All loans']];
   h += '<div class="vp-card"><div class="vp-seg">' + tabs.map(function (v) { return '<button class="' + (ar.view === v[0] ? 'on' : '') + '" data-act="arview" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>' +
     '<div class="vp-fgrid" style="margin-top:10px"><div><label>First-timer = instalments missed (To − Paid) up to</label><select id="vp-arth">' + [1, 2, 3, 5].map(function (n) { return '<option value="' + n + '"' + (n === ar.th ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
     '<div><label>Early default = arrear range ends below instalment</label><select id="vp-aryoung">' + [10, 15, 20, 30, 40].map(function (n) { return '<option value="' + n + '"' + (n === ar.young ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
@@ -1786,11 +1792,11 @@ function renderArrear(){
 
   if (ar.view === 'over') {
     var pa = sum(L, function (x) { return x.paidA; }), da = sum(L, function (x) { return x.dueA; });
-    h += '<div class="vp-kpis">' + kcard('st:all', 'Overdue loans', nfmt(tot.n), inr(tot.amt) + ' arrear · ' + pc1(tot.amt, tot.bal) + ' of balance') + kcard('st:live', 'Live', nfmt(sl.n), inr(sl.amt) + ' · ' + pc1(sl.n, tot.n) + ' of loans') + kcard('st:mat', 'Matured', nfmt(sm.n), inr(sm.amt) + ' · ' + pc1(sm.n, tot.n) + ' of loans') + kpi('Paid vs due', pc1(pa, da), inr(pa) + ' paid of ' + inr(da) + ' due') + '</div>';
+    h += '<div class="vp-kpis">' + kcard('st:all', 'Overdue loans', nfmt(tot.n), inr(tot.amt) + ' arrear · ' + pc1(tot.amt, tot.bal) + ' of balance') + kcard('st:live', 'Live', nfmt(sl.n), inr(sl.amt) + ' · ' + pc1(sl.n, tot.n) + ' of loans') + kcard('st:mat', 'Matured', nfmt(sm.n), inr(sm.amt) + ' · ' + pc1(sm.n, tot.n) + ' of loans') + kpi('Paid vs due', pc1(pa, da), inr(pa) + ' paid of ' + inr(da) + ' due') + (S.L ? kcard('lg:all', '⚖️ Under legal', nfmt(L.filter(function (x) { return x.lg; }).length), inr(arStats(L.filter(function (x) { return x.lg; })).amt) + ' arrear') : '') + '</div>';
   }
   if (ar.view === 'mat') {
     var md = mat.filter(function (x) { return x.mdays != null; });
-    h += '<div class="vp-kpis">' + kcard('st:mat', 'Matured loans', nfmt(sm.n), inr(sm.amt) + ' overdue') + kpi('Avg days since matured', md.length ? nfmt(sum(md, function (x) { return x.mdays; }) / md.length) + 'd' : '—', 'approx., Sundays skipped') + kpi('Matured over 180 days', nfmt(md.filter(function (x) { return x.mdays > 180; }).length), inr(arStats(md.filter(function (x) { return x.mdays > 180; })).amt)) + kpi('Recovered so far', pc1(sum(mat, function (x) { return x.paidA; }), sum(mat, function (x) { return x.dueA; })), 'paid vs due on these loans') + '</div>';
+    h += '<div class="vp-kpis">' + kcard('st:mat', 'Matured loans', nfmt(sm.n), inr(sm.amt) + ' overdue') + kpi('Avg days since matured', md.length ? nfmt(sum(md, function (x) { return x.mdays; }) / md.length) + 'd' : '—', 'approx., Sundays skipped') + kpi('Matured over 180 days', nfmt(md.filter(function (x) { return x.mdays > 180; }).length), inr(arStats(md.filter(function (x) { return x.mdays > 180; })).amt)) + kpi('Recovered so far', pc1(sum(mat, function (x) { return x.paidA; }), sum(mat, function (x) { return x.dueA; })), 'paid vs due on these loans') + (S.L ? kcard('lg:matno', '🚩 Not in legal', nfmt(mat.filter(function (x) { return !x.lg; }).length), inr(arStats(mat.filter(function (x) { return !x.lg; })).amt) + ' matured, no legal') : '') + '</div>';
   }
   /* drill-down panel */
   if (ar.drill) {
@@ -1859,6 +1865,7 @@ function renderArrear(){
       '</tbody></table></div>');
   }
 
+  if (ar.view === 'legal') h += renderLegalView(L);
   if (ar.view === 'mat') h += mat.length ? arLoanTable(mat, 'mat', '⚖️ Matured loans — full balance overdue', mat.length + ' loans · ' + inr(sm.amt) + ' · need settlement / legal follow-up, not routine calls', '') : empty('No matured loans in this selection', '');
   if (ar.view === 'all') {
     var q = (ar.q || '').toLowerCase(), l2 = q ? L.filter(function (x) { return (x.no + ' ' + x.name + ' ' + x.b).toLowerCase().indexOf(q) > -1; }) : L;
@@ -1875,10 +1882,198 @@ function renderArrear(){
   if (pay.length) ins.push({ i: '📞', c: 'g', t: '<b>' + pay.length + ' live loans are paying again but still in arrear (' + inr(arStats(pay).amt) + ')</b> — a call now can turn part-payment into clearing the arrear: ' + list(pay.slice().sort(function (a, b) { return b.amt - a.amt; }).slice(0, 4), function (x) { return esc(x.no) + ' (' + x.gap + ' inst., ' + inr(x.amt) + ')'; }) + '.' });
   if (quiet.length) ins.push({ i: '🚪', c: 'r', t: '<b>' + quiet.length + ' live loans silent for over 30 days (' + inr(arStats(quiet).amt) + ')</b> — likely to roll into Matured losses; schedule field visits: ' + list(quiet.slice().sort(function (a, b) { return b.amt - a.amt; }).slice(0, 4), function (x) { return esc(x.no) + ' (' + esc(titleCase(x.b)) + ')'; }) + '.' });
   if (S.branch === 'All') { var bm2 = {}; L.forEach(function (x) { bm2[x.b] = (bm2[x.b] || 0) + x.amt; }); var tb = Object.keys(bm2).sort(function (x, y) { return bm2[y] - bm2[x]; }).slice(0, 3); ins.push({ i: '🏢', t: '<b>Heaviest branches:</b> ' + list(tb, function (b) { return titleCase(b) + ' (' + inr(bm2[b]) + ')'; }) + ' — ' + pc1(sum(tb, function (b) { return bm2[b]; }), tot.amt) + ' of all arrear.' }); }
+  if (S.L) { var lgl = L.filter(function (x) { return x.lg; }), mno = L.filter(function (x) { return x.matured && !x.lg; }); ins.push({ i: '⚖️', c: mno.length ? 'a' : 'g', t: '<b>' + lgl.length + ' overdue loans are under legal (' + inr(arStats(lgl).amt) + ')</b>; ' + mno.length + ' matured loans (' + inr(arStats(mno).amt) + ') are not in the legal sheet yet.' }); }
   var bg = L.slice().sort(function (x, y) { return y.amt - x.amt; })[0];
   ins.push({ i: '🎯', t: '<b>Largest single arrear:</b> ' + nm(bg) + ' — ' + (bg.live ? 'live' : 'matured') + '.' });
   if (cleared.length) ins.push({ i: '✅', c: 'g', t: '<b>' + cleared.length + ' loans (' + inr(sum(cleared, function (x) { return x.amt; })) + ') have left the arrear list</b> since the previous report.' });
-  h += card('💡 Insights', 'Auto-generated · “instalments overdue” is the report’s own Arrear count', insights(ins));
+  if (ar.view !== 'legal') h += card('💡 Insights', 'Auto-generated · “instalments overdue” is the report’s own Arrear count', insights(ins));
+  if (ar.legal) h += arLegalModal(ar.legal);
+  return h;
+}
+
+/* ════════════════════════════════════════
+   LEGAL — second CSV linked to the Arrear tab by Loan No.  Tags legal loans everywhere, opens a legal-file popup, and adds a Legal view.
+   Basic loan data (amount, EMI, tenure, due, paid, arrear, POS …) is deliberately NOT repeated from the legal sheet.
+════════════════════════════════════════ */
+S.L = null; S.errL = '';
+S.ar.legal = ''; S.ar.lgf = 'all';
+S.sort.arlg = { k: 'nxt', d: 1 };
+
+function lgNo(s){ return String(s == null ? '' : s).toUpperCase().replace(/\s+/g, ''); }
+function lgDates(s){                                           /* every dd.mm.yyyy in a cell, as day numbers (ignores typos like 29.10.20206) */
+  var out = [], re = /(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})(?!\d)/g, m;
+  s = String(s == null ? '' : s);
+  while ((m = re.exec(s))) { var d = +m[1], mo = +m[2]; if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) out.push(dayNum(+m[3], mo, d)); }
+  return out;
+}
+function buildLegal(rows){
+  var hi = -1, r;
+  for (r = 0; r < Math.min(rows.length, 8); r++) { if (rows[r].some(function (x) { return /^\s*loan\s*no/i.test(x); })) { hi = r; break; } }
+  if (hi < 0) throw new Error('Legal tab: header row with "Loan no" not found');
+  var hd = rows[hi].map(function (x) { return String(x).trim().toLowerCase().replace(/\s+/g, ' '); });
+  function find(re, from){ for (var i = from || 0; i < hd.length; i++) if (re.test(hd[i])) return i; return -1; }
+  var C = { no: find(/^loan\s*no/), rec: find(/recommendation date/), name: find(/customer name/), recm: find(/^trade loan/), st: find(/^legal$/), cs: find(/^case$/), dn: find(/demand notice/) };
+  C.b = find(/^b$/, C.dn); C.g1 = find(/^g1$/, C.dn); C.g2 = find(/^g2$/, C.dn);
+  C.co = find(/cheque owner/); C.camt = find(/^amount/, C.co); C.cadv = find(/^advocate/, C.co); C.chand = find(/handed over/, C.co); C.ccourt = find(/^court/, C.co); C.ccase = find(/case no/, C.co); C.cst = find(/status sec\W*138/); C.cnx = find(/next posting sec\W*138/);
+  C.po = find(/property owner/); C.phand = find(/handed over/, C.po); C.pamt = find(/fill|filing/, C.po); C.padv = find(/^advocate/, C.po); C.pcourt = find(/^court/, C.po); C.pcase = find(/case no/, C.po); C.pst = find(/status sec\W*0?9/); C.pnx = find(/next posting sec\W*0?9/); C.pat = find(/attachment effected/);
+  if (C.no < 0) throw new Error('Legal tab: Loan no column missing');
+  function g(row, i){ return i > -1 ? String(row[i] == null ? '' : row[i]).replace(/\s+/g, ' ').trim() : ''; }
+  var map = {}, list = [];
+  for (r = hi + 1; r < rows.length; r++) {
+    var row = rows[r], no = g(row, C.no); if (!no) continue;
+    var o = { no: no, name: titleCase(g(row, C.name)), br: canonBranch(g(row, 2)) || '', rec: g(row, C.rec), recm: g(row, C.recm), status: g(row, C.st), cs: g(row, C.cs),
+      dn: { date: g(row, C.dn), b: g(row, C.b), g1: g(row, C.g1), g2: g(row, C.g2) },
+      c138: { owner: g(row, C.co), amt: g(row, C.camt), adv: g(row, C.cadv), hand: g(row, C.chand), court: g(row, C.ccourt), no: g(row, C.ccase), st: g(row, C.cst), nx: g(row, C.cnx) },
+      s9: { owner: g(row, C.po), hand: g(row, C.phand), amt: g(row, C.pamt), adv: g(row, C.padv), court: g(row, C.pcourt), no: g(row, C.pcase), st: g(row, C.pst), nx: g(row, C.pnx), att: g(row, C.pat) } };
+    var has138 = /138/.test(o.cs) || !!(o.c138.court || o.c138.no || o.c138.hand || o.c138.amt), hasS9 = /sec\W*0?9\b/i.test(o.cs) || !!(o.s9.court || o.s9.no || o.s9.amt || o.s9.hand || o.s9.owner), hasDN = /\bDN\b/i.test(o.cs) || !!o.dn.date;
+    o.stages = []; if (hasDN) o.stages.push('NOTICE'); if (has138) o.stages.push('SEC 138'); if (hasS9) o.stages.push('SEC 9');
+    o.attached = !!o.s9.att || /attach/i.test(o.s9.st + ' ' + o.status);
+    o.posts = []; lgDates(o.c138.nx).forEach(function (d) { o.posts.push({ d: d, s: '138' }); }); lgDates(o.s9.nx).forEach(function (d) { o.posts.push({ d: d, s: '9' }); });
+    o.dnRtn = [o.dn.b, o.dn.g1, o.dn.g2].some(function (v) { return /^rtn/i.test(v); });
+    if (!map[lgNo(no)]) { map[lgNo(no)] = o; list.push(o); }
+  }
+  if (!list.length) throw new Error('Legal tab: no rows found');
+  return { map: map, list: list };
+}
+/* next hearing from today: earliest posting date ≥ today (else the latest past one) */
+function lgNext(o, today){
+  var fut = o.posts.filter(function (p) { return p.d >= today; }).sort(function (a, b) { return a.d - b.d; });
+  if (fut.length) return { d: fut[0].d, s: fut[0].s, past: false };
+  var pst = o.posts.slice().sort(function (a, b) { return b.d - a.d; });
+  return pst.length ? { d: pst[0].d, s: pst[0].s, past: true } : null;
+}
+function lgTag(o){ return '<span class="vp-tag lg" data-act="arlegal" data-v="' + esc(o.no) + '" title="Open legal file">⚖️ ' + esc(o.stages.length ? o.stages.join(' + ') : 'LEGAL') + '</span>'; }
+function lgCSS(){
+  if (document.getElementById('vp-lgcss')) return;
+  var s = document.createElement('style'); s.id = 'vp-lgcss';
+  s.textContent = '#tab-vp .vp-tag.lg{background:#f3e8fd;color:#6a1fb0;cursor:pointer;border:1px solid #d9b8f5}#tab-vp .vp-tag.lg:hover{background:#e6d0fa}' +
+    '#tab-vp .ar-mod{position:fixed;inset:0;background:rgba(20,20,40,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px}' +
+    '#tab-vp .ar-mbox{background:#fff;border-radius:18px;max-width:820px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}' +
+    '#tab-vp .ar-mh{background:linear-gradient(135deg,#4a1d96,#8430ce);color:#fff;padding:16px 18px;border-radius:18px 18px 0 0;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;position:sticky;top:0;z-index:2}' +
+    '#tab-vp .ar-mt{font-size:12px;opacity:.85;font-weight:700;letter-spacing:.5px;text-transform:uppercase}#tab-vp .ar-mn{font-size:19px;font-weight:800;margin:2px 0}#tab-vp .ar-ms{font-size:12.5px;opacity:.9}' +
+    '#tab-vp .ar-mb{padding:14px 18px 20px;display:grid;gap:12px}#tab-vp .ar-chips{display:flex;flex-wrap:wrap;gap:6px}' +
+    '#tab-vp .ar-sec{border:1px solid #e3e6ea;border-radius:12px;overflow:hidden}#tab-vp .ar-sh{background:#f6f2fc;padding:8px 12px;font-weight:800;font-size:13px;color:#4a1d96}#tab-vp .ar-sb{padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:9px 14px}' +
+    '#tab-vp .ar-sb div{min-width:0}#tab-vp .ar-sb small{display:block;color:#5f6368;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}#tab-vp .ar-sb b{font-size:13px;font-weight:600;overflow-wrap:anywhere;line-height:1.45}#tab-vp .ar-sb .wide{grid-column:1/-1}' +
+    '#tab-vp .ar-tl{padding:10px 14px 12px;display:grid;gap:0}#tab-vp .ar-te{display:grid;grid-template-columns:18px 1fr;gap:8px;position:relative;padding-bottom:10px}#tab-vp .ar-te:before{content:"";position:absolute;left:6px;top:14px;bottom:-2px;width:2px;background:#d9d2e8}#tab-vp .ar-te:last-child:before{display:none}' +
+    '#tab-vp .ar-dot{width:14px;height:14px;border-radius:50%;border:3px solid #8430ce;background:#8430ce;margin-top:2px}#tab-vp .ar-te.f .ar-dot{background:#fff}#tab-vp .ar-te.n .ar-dot{border-color:#d93025;background:#d93025}#tab-vp .ar-te span{font-size:12.5px}#tab-vp .ar-te b{font-size:13px}' +
+    '#tab-vp .ar-x2{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer;flex:none}' +
+    '#tab-vp .ar-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}#tab-vp .ar-tile{background:#fff;border:1px solid #e3e6ea;border-bottom:4px solid #1a73e8;border-radius:12px;padding:10px 12px;min-width:0}#tab-vp .ar-tile small{display:block;color:#5f6368;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}#tab-vp .ar-tile b{display:block;font-size:14px;margin:2px 0;overflow-wrap:anywhere}#tab-vp .ar-tile span{font-size:11.5px;color:#5f6368}' +
+    '#tab-vp .ar-stp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;position:relative}#tab-vp .ar-sp{text-align:center;padding:8px 4px;border-radius:12px;background:#f6f7f9;border:1px solid #e3e6ea;min-width:0}#tab-vp .ar-sp b{display:block;font-size:11.5px;margin-top:3px}#tab-vp .ar-sp small{display:block;font-size:10.5px;color:#5f6368}#tab-vp .ar-sc{font-size:18px}' +
+    '#tab-vp .ar-sp.done{background:#e6f4ea;border-color:#b7dfc1}#tab-vp .ar-sp.live{background:#e8f0fe;border-color:#aecbfa}#tab-vp .ar-sp.warn{background:#fce8e6;border-color:#f5b5ae}#tab-vp .ar-sp.todo{opacity:.65}' +
+    '#tab-vp .ar-sh2{font-weight:800;font-size:13px;color:#4a1d96;margin:4px 0 -4px}#tab-vp .ar-tl2{display:grid;gap:0}#tab-vp .ar-node{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;position:relative;padding-bottom:12px}#tab-vp .ar-node:before{content:"";position:absolute;left:18px;top:38px;bottom:-2px;width:2px;background:#d9d2e8}#tab-vp .ar-node:last-child:before{display:none}' +
+    '#tab-vp .ar-mk{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;background:#9aa0a6;color:#fff;box-shadow:0 0 0 4px #fff;z-index:1}#tab-vp .ar-node.done .ar-mk{background:#188038}#tab-vp .ar-node.live .ar-mk{background:#1a73e8}#tab-vp .ar-node.warn .ar-mk{background:#d93025}' +
+    '#tab-vp .ar-nc{border:1px solid #e3e6ea;border-radius:12px;overflow:hidden;background:#fff;min-width:0}#tab-vp .ar-node.done .ar-nc{border-left:4px solid #188038}#tab-vp .ar-node.live .ar-nc{border-left:4px solid #1a73e8}#tab-vp .ar-node.warn .ar-nc{border-left:4px solid #d93025}#tab-vp .ar-node.todo .ar-nc{border-left:4px solid #dadce0}' +
+    '#tab-vp .ar-nh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:#f8f9fa;padding:8px 12px;border-bottom:1px solid #eee}#tab-vp .ar-nd{margin-left:auto;font-size:12px;color:#5f6368;font-weight:700}#tab-vp .ar-bd{border-radius:10px;padding:2px 9px;font-size:10.5px;font-weight:800;background:#eceff1;color:#5f6368}#tab-vp .ar-bd.done{background:#e6f4ea;color:#188038}#tab-vp .ar-bd.live{background:#e8f0fe;color:#1a73e8}#tab-vp .ar-bd.warn{background:#fce8e6;color:#c5221f}' +
+    '#tab-vp .ar-nb{padding:4px 12px 8px}#tab-vp table.ar-tb{width:100%;border-collapse:collapse;margin:0}#tab-vp .ar-tb th{background:transparent;color:#5f6368;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;text-align:left;padding:7px 10px 7px 0;width:150px;vertical-align:top;border-bottom:1px solid #f0f0f0;position:static}#tab-vp .ar-tb td{padding:7px 0;font-size:13px;border-bottom:1px solid #f0f0f0;overflow-wrap:anywhere;line-height:1.45}#tab-vp .ar-tb tr:last-child th,#tab-vp .ar-tb tr:last-child td{border-bottom:0}#tab-vp .ar-tb tr.hd th{width:auto;padding:7px 10px 7px 0}' +
+    '#tab-vp table.ar-sch thead th{background:#f8f9fa;width:auto;padding:8px 10px;text-transform:uppercase}#tab-vp table.ar-sch td{padding:8px 10px}#tab-vp table.ar-sch tr.nx td{background:#fff4f2}' +
+    '#tab-vp .ar-mb .ar-sec{margin-top:0}@media(max-width:640px){#tab-vp .ar-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}#tab-vp .ar-stp{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}#tab-vp .ar-sp b{font-size:10px}#tab-vp .ar-sp small{font-size:9px}#tab-vp .ar-tb th{width:96px}#tab-vp .ar-node{grid-template-columns:30px minmax(0,1fr);gap:7px}#tab-vp .ar-mk{width:28px;height:28px;font-size:14px}#tab-vp .ar-node:before{left:14px;top:30px}}';
+  document.head.appendChild(s);
+}
+function lgVal(v){ if (!v) return '<span style="color:#9aa0a6">—</span>'; var ds = lgDates(v); return esc(v); }
+function lgDel(v){ if (!v) return '<span style="color:#9aa0a6">—</span>'; return /^rtn/i.test(v) ? '<span class="vp-tag r">RETURNED</span>' : /^ad/i.test(v) ? '<span class="vp-tag g">DELIVERED</span>' : esc(v); }
+function lgSec(title, items){
+  var body = items.filter(function (it) { return it[1]; }).map(function (it) { return '<div' + (it[2] ? ' class="wide"' : '') + '><small>' + it[0] + '</small><b>' + (it[3] ? it[1] : esc(it[1])) + '</b></div>'; }).join('');
+  return body ? '<div class="ar-sec"><div class="ar-sh">' + title + '</div><div class="ar-sb">' + body + '</div></div>' : '';
+}
+/* stage model — one place that decides what is done / in progress / not started, used by the stepper and the popup timeline */
+function lgStages(o, today){
+  var has = function (v) { return !!(v && String(v).trim()); };
+  var up = function (src) { return o.posts.filter(function (p) { return p.s === src && p.d >= today; }).sort(function (a, b) { return a.d - b.d; })[0] || null; };
+  var u138 = up('138'), u9 = up('9'), dnD = lgDates(o.dn.date)[0], recD = lgDates(o.rec)[0];
+  var filed138 = has(o.c138.no) || has(o.c138.court), filed9 = has(o.s9.no) || has(o.s9.court), w138 = o.stages.indexOf('SEC 138') > -1, w9 = o.stages.indexOf('SEC 9') > -1;
+  return [
+    { k: 'rec', ic: '📝', t: 'Recommendation', d: recD, state: (recD || has(o.recm)) ? 'done' : 'todo', badge: (recD || has(o.recm)) ? 'Recommended' : 'Not on record' },
+    { k: 'dn', ic: '📨', t: 'Demand notice', d: dnD, state: !has(o.dn.date) ? 'todo' : o.dnRtn ? 'warn' : 'done', badge: !has(o.dn.date) ? 'Not sent' : o.dnRtn ? 'Returned — re-serve' : 'Sent' },
+    { k: '138', ic: '📄', t: 'Sec 138 — cheque bounce', d: u138 ? u138.d : lgDates(o.c138.hand)[0], state: filed138 ? (u138 ? 'live' : 'done') : (w138 || has(o.c138.hand)) ? 'warn' : 'todo', badge: filed138 ? (u138 ? 'Case running' : 'Filed') : has(o.c138.hand) ? 'With advocate' : w138 ? 'Planned' : 'Not applicable' },
+    { k: 's9', ic: '🏠', t: 'Sec 9 — property / arbitration', d: u9 ? u9.d : lgDates(o.s9.hand)[0], state: filed9 ? (u9 ? 'live' : 'done') : (w9 || has(o.s9.hand)) ? 'warn' : 'todo', badge: filed9 ? (u9 ? 'Case running' : 'Filed') : has(o.s9.hand) ? 'With advocate' : w9 ? 'Planned' : 'Not applicable' },
+    { k: 'att', ic: '🔒', t: 'Property attachment', d: lgDates(o.s9.att)[0], state: o.attached ? 'done' : w9 && filed9 ? 'live' : 'todo', badge: o.attached ? 'Attached' : w9 && filed9 ? 'Awaiting' : 'Not applicable' }
+  ];
+}
+function lgStepper(o){
+  var st = lgStages(o, todayNum());
+  return '<div class="ar-stp">' + st.map(function (s) { return '<div class="ar-sp ' + s.state + '"><div class="ar-sc">' + s.ic + '</div><b>' + esc(s.t.split(' — ')[0]) + '</b><small>' + esc(s.badge) + (s.d ? ' · ' + dayShort(s.d) : '') + '</small></div>'; }).join('') + '</div>';
+}
+function lgTbl(rows){
+  var r = rows.filter(function (x) { return x[1]; });
+  if (!r.length) return '<div class="vp-sub" style="margin:0">No details recorded yet.</div>';
+  return '<table class="ar-tb"><tbody>' + r.map(function (x) { return '<tr><th>' + x[0] + '</th><td>' + (x[2] ? x[1] : esc(x[1])) + '</td></tr>'; }).join('') + '</tbody></table>';
+}
+function lgFmtAmt(v){ var m = String(v || '').match(/[\d,]+(\.\d+)?/g); return v ? (m && m.length === 1 ? '₹ ' + m[0].replace(/,/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',') : esc(v)) : ''; }
+function arLegalModal(no){
+  var o = S.L && S.L.map[lgNo(no)]; if (!o) return '';
+  var loan = S.A ? S.A.rows.filter(function (x) { return lgNo(x.no) === lgNo(no); })[0] : null, today = todayNum();
+  var nm = (loan && loan.name) || o.name, br = loan ? loan.b : o.br, nx = lgNext(o, today), stg = lgStages(o, today);
+  var when = function (d) { return d === today ? '<span class="vp-tag r">TODAY</span>' : d > today ? '<span class="vp-tag ' + (d - today <= 7 ? 'r' : 'a') + '">in ' + (d - today) + ' day' + (d - today === 1 ? '' : 's') + '</span>' : '<span class="vp-tag s">' + (today - d) + ' days ago</span>'; };
+  var advs = []; [o.c138.adv, o.s9.adv].forEach(function (a) { if (a && advs.indexOf(a) < 0) advs.push(a); });
+  var cases = []; [o.c138.no, o.s9.no].forEach(function (a) { if (a) cases.push(a); });
+  /* header chips */
+  var chips = o.stages.map(function (s) { return '<span class="vp-tag lg" style="cursor:default">' + s + '</span>'; }).join('') + (o.attached ? '<span class="vp-tag g">ATTACHED</span>' : '') + (o.dnRtn ? '<span class="vp-tag r">NOTICE RETURNED</span>' : '') +
+    (loan ? '<span class="vp-tag ' + (loan.live ? 'n' : 's') + '">' + (loan.live ? 'LIVE' : 'MATURED') + '</span><span class="vp-tag r">OVERDUE ₹ ' + nfmt(loan.amt) + '</span>' : '<span class="vp-tag a">NOT IN ARREAR REPORT</span>');
+  /* summary tiles */
+  var reached = stg.filter(function (s) { return s.state !== 'todo'; }), lastS = reached[reached.length - 1], curStage = lastS ? lastS.t + (lastS.state === 'warn' ? ' — ' + lastS.badge : '') : 'Not started';
+  var tiles = '<div class="ar-tiles">' +
+    '<div class="ar-tile" style="border-color:#8430ce"><small>Current stage</small><b>' + esc(curStage.replace(' — cheque bounce', '').replace(' — property / arbitration', '')) + '</b></div>' +
+    '<div class="ar-tile" style="border-color:' + (nx && !nx.past && nx.d - today <= 7 ? '#d93025' : '#1a73e8') + '"><small>Next hearing</small><b>' + (nx ? dayDMY(nx.d) : '—') + '</b><span>' + (nx ? (nx.past ? 'last posting · ' + (today - nx.d) + ' days ago' : when(nx.d).replace(/<[^>]+>/g, '') + ' · Sec ' + nx.s) : 'no posting date on file') + '</span></div>' +
+    '<div class="ar-tile" style="border-color:#188038"><small>Cases</small><b>' + (cases.length ? esc(cases.join(' · ')) : '—') + '</b></div>' +
+    '<div class="ar-tile" style="border-color:#f29900"><small>Advocate</small><b>' + (advs.length ? esc(advs.join(' · ')) : '—') + '</b></div></div>';
+  /* vertical timeline of stages, each a section with a table */
+  var body = {
+    rec: lgTbl([['Recommended on', o.rec], ['Recommended action', o.recm], ['Legal status', o.status]]),
+    dn: o.dn.date || o.dn.b || o.dn.g1 || o.dn.g2 ? '<table class="ar-tb"><tbody><tr><th>Notice sent on</th><td colspan="2"><b>' + (o.dn.date ? esc(o.dn.date) : '—') + '</b></td></tr><tr class="hd"><th>Party</th><th>Delivery</th><th></th></tr>' +
+      [['Borrower (B)', o.dn.b], ['Guarantor 1 (G1)', o.dn.g1], ['Guarantor 2 (G2)', o.dn.g2]].filter(function (r) { return r[1]; }).map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + lgDel(r[1]) + '</td><td></td></tr>'; }).join('') + '</tbody></table>' : lgTbl([]),
+    '138': lgTbl([['Cheque owner', o.c138.owner], ['Cheque amount', lgFmtAmt(o.c138.amt), 1], ['Advocate', o.c138.adv], ['Handed over', o.c138.hand], ['Court', o.c138.court], ['Case no', o.c138.no], ['Status', o.c138.st], ['Next posting', o.c138.nx]]),
+    s9: lgTbl([['Property owner', o.s9.owner], ['Filing amount', lgFmtAmt(o.s9.amt), 1], ['Advocate', o.s9.adv], ['Handed over', o.s9.hand], ['Court', o.s9.court], ['Case no', o.s9.no], ['Status', o.s9.st], ['Next posting', o.s9.nx]]),
+    att: o.s9.att ? lgTbl([['Attachment', o.s9.att]]) : '<div class="vp-sub" style="margin:0">' + (stg[4].state === 'live' ? 'Sec 9 filed — attachment order awaited.' : 'No attachment on record.') + '</div>'
+  };
+  var tl = '<div class="ar-tl2">' + stg.map(function (s) {
+    var dull = s.state === 'todo';
+    return '<div class="ar-node ' + s.state + '"><div class="ar-mk">' + s.ic + '</div><div class="ar-nc"><div class="ar-nh"><b>' + esc(s.t) + '</b><span class="ar-bd ' + s.state + '">' + esc(s.badge) + '</span>' + (s.d ? '<span class="ar-nd">' + dayDMY(s.d) + '</span>' : '') + '</div>' + (dull && s.badge === 'Not applicable' ? '' : '<div class="ar-nb">' + body[s.k] + '</div>') + '</div></div>';
+  }).join('') + '</div>';
+  /* hearing & key-date schedule table */
+  var ev = []; function addEv(txt, lab, ty){ lgDates(txt).forEach(function (d) { ev.push({ d: d, t: lab, ty: ty }); }); }
+  addEv(o.rec, 'Recommended for legal', 'Milestone'); addEv(o.dn.date, 'Demand notice sent', 'Milestone'); addEv(o.c138.hand, 'Cheque(s) handed to advocate', 'Milestone'); addEv(o.s9.hand, 'Sec 9 papers handed to advocate', 'Milestone'); addEv(o.s9.att, 'Attachment effected', 'Milestone');
+  var seen = {}; o.posts.forEach(function (p) { var k = p.s + ':' + p.d; if (seen[k]) return; seen[k] = 1; ev.push({ d: p.d, t: p.s === '138' ? 'Hearing — Sec 138 cheque case' + (o.c138.no ? ' (' + o.c138.no + ')' : '') : 'Hearing — Sec 9' + (o.s9.no ? ' (' + o.s9.no + ')' : ''), ty: 'Hearing' }); });
+  ev.sort(function (a, b) { return a.d - b.d; });
+  var firstFut = ev.filter(function (e) { return e.ty === 'Hearing' && e.d >= today; })[0];
+  var sched = ev.length ? '<div class="ar-sec"><div class="ar-sh">🗓️ Key dates &amp; hearings</div><div class="vp-tw"><table class="ar-tb ar-sch"><thead><tr><th>Date</th><th>Event</th><th>Type</th><th>When</th></tr></thead><tbody>' + ev.map(function (e) {
+    return '<tr' + (e === firstFut ? ' class="nx"' : '') + '><td class="ar-n"><b>' + dayDMY(e.d) + '</b></td><td>' + esc(e.t) + '</td><td><span class="vp-tag ' + (e.ty === 'Hearing' ? 'lg' : 's') + '" style="cursor:default">' + e.ty.toUpperCase() + '</span></td><td>' + (e.d >= today ? when(e.d) : '<span style="color:#9aa0a6">' + (today - e.d) + 'd ago</span>') + (e === firstFut ? ' <b style="color:#d93025">NEXT</b>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>' : '';
+  return '<div class="ar-mod" data-act="arlegalx"><div class="ar-mbox" data-act="arnoop"><div class="ar-mh"><div><div class="ar-mt">⚖️ Legal file</div><div class="ar-mn">' + esc(o.no) + ' · ' + esc(nm) + '</div><div class="ar-ms">' + esc(titleCase(br)) + '</div></div><button class="ar-x2" data-act="arlegalx" aria-label="Close">✕</button></div>' +
+    '<div class="ar-mb"><div class="ar-chips">' + chips + '</div>' + tiles + lgStepper(o) + '<div class="ar-sh2">Legal journey</div>' + tl + sched + '</div></div></div>';
+}
+
+/* ───── Legal view ───── */
+function renderLegalView(L){
+  var ar = S.ar, today = todayNum(), LG = S.L;
+  if (!LG) return empty('Legal data not available', esc(S.errL || 'The legal tab could not be loaded.') + '<br>Check the legal sheet is published as CSV, then tap Refresh.');
+  var scope = L.filter(function (x) { return x.lg; }), all = LG.list, inArr = {}; L.forEach(function (x) { inArr[lgNo(x.no)] = x; });
+  var rows = scope.map(function (x) { var nx = lgNext(x.lg, today); return { x: x, lg: x.lg, no: x.no, name: x.name, b: x.b, amt: x.amt, live: x.live, nx: nx, nxt: nx ? (nx.past ? 1e7 + nx.d : nx.d) : 2e7, stage: x.lg.stages.join(' + ') }; });
+  var week = rows.filter(function (r) { return r.nx && !r.nx.past && r.nx.d - today <= 7; }), dnOnly = rows.filter(function (r) { return r.lg.stages.length === 1 && r.lg.stages[0] === 'NOTICE'; });
+  var f138 = rows.filter(function (r) { return r.lg.stages.indexOf('SEC 138') > -1; }), s9 = rows.filter(function (r) { return r.lg.stages.indexOf('SEC 9') > -1; }), att = rows.filter(function (r) { return r.lg.attached; }), rtn = rows.filter(function (r) { return r.lg.dnRtn; });
+  var flt = { all: rows, week: week, dn: dnOnly, s138: f138, s9: s9, att: att, rtn: rtn }[ar.lgf] || rows;
+  var h = '<div class="vp-kpis">' + [['all', '⚖️ Under legal', rows, inr(sum(rows, function (r) { return r.amt; })) + ' arrear'], ['week', '📅 Hearings in 7 days', week, 'next posting this week'], ['dn', '📨 Notice stage only', dnOnly, 'no case filed yet'], ['s138', '📄 Sec 138', f138, 'cheque cases'], ['s9', '🏠 Sec 9', s9, att.length + ' attached']].map(function (c) {
+    return '<div style="display:contents;cursor:pointer" data-act="arlgf" data-v="' + c[0] + '">' + kpi(c[1], nfmt(c[2].length), c[3], ar.lgf === c[0] ? 'warn' : '') + '</div>'; }).join('') + '</div>';
+  var cur = S.sort.arlg, sorted = sortBy(flt, cur), shown = sorted.slice(0, ar.shown);
+  h += card('⚖️ Loans under legal — ' + ({ all: 'all', week: 'hearing within 7 days', dn: 'notice stage only', s138: 'Sec 138', s9: 'Sec 9' }[ar.lgf] || 'all'), flt.length + ' loans · tap a loan to open its legal file · tap a heading to sort',
+    '<div class="vp-tw"><table class="vp-t"><thead><tr>' + th('Loan', 'no', 'arlg', cur, 1) + th('Customer', 'name', 'arlg', cur, 1) + th('Branch', 'b', 'arlg', cur, 1) + th('Overdue ₹', 'amt', 'arlg', cur) + '<th class="l">Stage</th><th class="l">Latest legal status</th>' + th('Next hearing', 'nxt', 'arlg', cur, 1) + '</tr></thead><tbody>' +
+    shown.map(function (r) {
+      var d = r.nx ? (r.nx.past ? '<span style="color:#9aa0a6">' + dayShort(r.nx.d) + ' (past)</span>' : '<b>' + dayShort(r.nx.d) + '</b> <span class="vp-tag ' + (r.nx.d - today <= 7 ? 'r' : 'a') + '">' + (r.nx.d === today ? 'TODAY' : (r.nx.d - today) + 'd') + '</span>') : '—';
+      return '<tr class="ar-row" data-act="arlegal" data-v="' + esc(r.no) + '"><td class="name l ar-n">⚖️ ' + esc(r.no) + '</td><td class="l">' + esc(r.name) + '</td><td class="l">' + esc(titleCase(r.b)) + '</td><td>' + nfmt(r.amt) + '</td><td class="l">' + r.lg.stages.map(function (s) { return '<span class="vp-tag lg" style="cursor:inherit">' + s + '</span>'; }).join(' ') + (r.lg.attached ? ' <span class="vp-tag g">ATTACHED</span>' : '') + (r.lg.dnRtn ? ' <span class="vp-tag r">RTN</span>' : '') + '</td><td class="l" style="min-width:240px;white-space:normal;font-size:12px">' + esc((r.lg.status || r.lg.recm || '').slice(0, 130)) + '</td><td class="l ar-n">' + d + '</td></tr>';
+    }).join('') + '</tbody></table></div>' + (sorted.length > shown.length ? '<div style="text-align:center;margin-top:8px"><button class="vp-btn ghost" data-act="armore">Show more (' + (sorted.length - shown.length) + ' left)</button></div>' : ''));
+  var ins = [], list = function (a, f) { return a.map(f).join(', '); };
+  ins.push({ i: '⚖️', t: '<b>' + rows.length + ' of ' + L.length + ' overdue loans are tagged to legal (' + inr(sum(rows, function (r) { return r.amt; })) + ').</b> ' + rows.filter(function (r) { return !r.live; }).length + ' are matured and ' + rows.filter(function (r) { return r.live; }).length + ' still Live.' });
+  var today7 = rows.filter(function (r) { return r.nx && !r.nx.past && r.nx.d - today <= 7; }).sort(function (a, b) { return a.nx.d - b.nx.d; });
+  if (today7.length) ins.push({ i: '📅', c: 'a', t: '<b>' + today7.length + ' hearing' + (today7.length > 1 ? 's' : '') + ' in the next 7 days:</b> ' + list(today7.slice(0, 6), function (r) { return esc(r.no) + ' (' + dayShort(r.nx.d) + ')'; }) + '.' });
+  var stale = rows.filter(function (r) { return r.nx && r.nx.past && r.lg.stages.length > 1; });
+  if (stale.length) ins.push({ i: '⏰', c: 'r', t: '<b>' + stale.length + ' case' + (stale.length > 1 ? 's have' : ' has') + ' no upcoming posting date on file</b> — update the legal sheet: ' + list(stale.slice(0, 5), function (r) { return esc(r.no); }) + '.' });
+  if (rtn.length) ins.push({ i: '↩️', c: 'r', t: '<b>' + rtn.length + ' demand notice' + (rtn.length > 1 ? 's' : '') + ' returned undelivered</b> — re-serve at the correct address: ' + list(rtn.slice(0, 6), function (r) { return esc(r.no); }) + '.' });
+  if (dnOnly.length) ins.push({ i: '📨', t: '<b>' + dnOnly.length + ' loans are at notice stage only</b> (' + inr(sum(dnOnly, function (r) { return r.amt; })) + ') — no case filed yet: ' + list(dnOnly.slice(0, 5), function (r) { return esc(r.no) + ' ' + esc(r.name); }) + '.' });
+  var mNo = L.filter(function (x) { return x.matured && !x.lg; }).sort(function (a, b) { return b.amt - a.amt; });
+  if (mNo.length) ins.push({ i: '🚩', c: 'r', t: '<b>' + mNo.length + ' matured loans (' + inr(sum(mNo, function (x) { return x.amt; })) + ') are not in the legal sheet:</b> ' + list(mNo.slice(0, 5), function (x) { return esc(x.no) + ' ' + esc(x.name) + ' (' + inr(x.amt) + ')'; }) + '.' });
+  var lNo = L.filter(function (x) { return x.live && !x.lg && x.sil != null && x.sil > 30; });
+  if (lNo.length) ins.push({ i: '🔕', c: 'r', t: '<b>' + lNo.length + ' Live loans silent over 30 days are not in legal yet</b> — candidates to recommend: ' + list(lNo.slice(0, 4), function (x) { return esc(x.no); }) + '.' });
+  var gone = all.filter(function (o) { return !(S.branch === 'All' || o.br === S.branch) ? false : !S.A.rows.some(function (x) { return lgNo(x.no) === lgNo(o.no); }); });
+  if (gone.length) ins.push({ i: '✅', c: 'g', t: '<b>' + gone.length + ' loan' + (gone.length > 1 ? 's' : '') + ' in the legal sheet no longer appear in the arrear report</b> (cleared or settled?): ' + list(gone, function (o) { return esc(o.no) + ' ' + esc(o.name); }) + '.' });
+  h += card('💡 Legal insights', 'Auto-generated', insights(ins));
   return h;
 }
 
@@ -1962,7 +2157,7 @@ function paint(){
     var parts = [];
     if (S.T) parts.push('OS / TA: ' + S.T.months[0].label + ' → ' + S.T.months[S.T.months.length - 1].label);
     if (S.R) parts.push('Daily RR: ' + S.R.rows.length + ' branches');
-    if (S.A) parts.push('Arrear: ' + S.A.rows.length + ' loans');
+    if (S.A) parts.push('Arrear: ' + S.A.rows.length + ' loans' + (S.L ? ' · Legal: ' + S.L.list.length : ''));
     if (S.V) parts.push('Visits: ' + dayDMY(S.V.minDay) + ' → ' + dayDMY(S.V.maxDay) + ' · ' + nfmt(S.V.rows.length) + ' entries');
     meta.textContent = S.loading ? 'Loading data…' : (parts.join('  ·  ') || 'No data') + (S.loadedAt ? '  ·  updated ' + p2(S.loadedAt.getHours()) + ':' + p2(S.loadedAt.getMinutes()) : '');
   }
@@ -1976,7 +2171,8 @@ function load(){
   var p2_ = fetchCSV(SHEET1_CSV).then(buildVisits).then(function (v) { S.V = v; S.errV = ''; }).catch(function (e) { S.V = null; S.errV = 'Sheet1 tab: ' + (e.message || e); console.error(e); });
   var p3_ = fetchCSV(RR_CSV).then(buildRR).then(function (v) { S.R = v; S.errR = ''; }).catch(function (e) { S.R = null; S.errR = 'Daily RR tab: ' + (e.message || e); console.error(e); });
   var p4_ = fetchCSV(ARREAR_CSV).then(buildArrear).then(function (v) { S.A = v; S.errA = ''; }).catch(function (e) { S.A = null; S.errA = 'Arrear tab: ' + (e.message || e); console.error(e); });
-  Promise.all([p1, p2_, p3_, p4_]).then(function () {
+  var p5_ = fetchCSV(LEGAL_CSV).then(buildLegal).then(function (v) { S.L = v; S.errL = ''; }).catch(function (e) { S.L = null; S.errL = 'Legal tab: ' + (e.message || e); console.error(e); });
+  Promise.all([p1, p2_, p3_, p4_, p5_]).then(function () {
     S.loading = false; S.loadedAt = new Date();
     if (isNaN(S.from) || isNaN(S.to)) setRange('all');
     buildFilters(); paint();
@@ -1990,7 +2186,7 @@ function onClick(e){
   var act = el.getAttribute('data-act'), v = el.getAttribute('data-v');
   switch (act) {
     case 'login': doLogin(); break;
-    case 'logout': S.ok = false; S.T = S.V = null; S.loaded = false; S.branch = 'All'; S.staff = 'All'; S.from = S.to = NaN; S.R = null; S.A = null; S.rr = { asof: NaN, end: NaN, hol: '', today: true, mode: 'abs' }; mount(); break;
+    case 'logout': S.ok = false; S.T = S.V = null; S.loaded = false; S.branch = 'All'; S.staff = 'All'; S.from = S.to = NaN; S.R = null; S.A = null; S.L = null; S.ar.legal = ''; S.rr = { asof: NaN, end: NaN, hol: '', today: true, mode: 'abs' }; mount(); break;
     case 'refresh': load(); break;
     case 'tab': S.tab = v; paint(); break;
     case 'osview': S.osView = v; paint(); break;
@@ -2003,6 +2199,10 @@ function onClick(e){
     case 'arview': S.ar.view = v; S.ar.shown = 30; S.ar.drill = ''; S.sort.arl = v === 'stress' ? { k: 'score', d: -1 } : { k: 'amt', d: -1 }; paint(); break;
     case 'armore': S.ar.shown += 30; paint(); break;
     case 'ardrill': S.ar.drill = v; S.ar.shown = 30; paint(); { var dr = $('vp-ardrill'); if (dr && dr.scrollIntoView) dr.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break;
+    case 'arlegal': S.ar.legal = v; paint(); break;
+    case 'arlegalx': S.ar.legal = ''; paint(); break;
+    case 'arnoop': break;
+    case 'arlgf': S.ar.lgf = v; S.ar.shown = 30; paint(); break;
     case 'arclear': S.ar.drill = ''; paint(); break;
     case 'arloan': S.ar.open[v] = !S.ar.open[v]; paint(); break;
     case 'artrk': S.ar.trk = v; S.ar.shown = 30; S.sort.arl = v === 'young' ? { k: 'to', d: 1 } : { k: 'amt', d: -1 }; paint(); break;
@@ -2015,7 +2215,7 @@ function onClick(e){
     case 'branch': S.branch = v; S.staff = 'All'; syncFilters(); paint(); scrollTop_(); break;
     case 'staff': S.staff = v; syncFilters(); paint(); scrollTop_(); break;
     case 'sort': {
-      var tb = el.getAttribute('data-tbl'), k = el.getAttribute('data-k'), cur = S.sort[tb], asc = ['no', 'name', 'b', 'br', 'tagS', 'bs', 'staff', 'stS'].indexOf(k) > -1;
+      var tb = el.getAttribute('data-tbl'), k = el.getAttribute('data-k'), cur = S.sort[tb], asc = ['no', 'name', 'b', 'nxt', 'br', 'tagS', 'bs', 'staff', 'stS'].indexOf(k) > -1;
       S.sort[tb] = (cur.k === k) ? { k: k, d: -cur.d } : { k: k, d: asc ? 1 : -1 }; paint(); break;
     }
     case 'moredates': S.dateShown += 31; paint(); break;
@@ -2059,6 +2259,7 @@ function onInput(e){
   if (e.target.id === 'vp-dupq') { S.dupQ = e.target.value; S.dupShown = 25; $('vp-duplist').innerHTML = dupList(S._groups || []); }
 }
 
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.ar.legal) { S.ar.legal = ''; paint(); } });
 var root = $('vp-root');
 if (root) {
   root.addEventListener('click', onClick);
